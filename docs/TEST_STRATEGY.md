@@ -2,6 +2,10 @@
 
 All fixtures and seed data are synthetic. English test names, reports, and documentation.
 
+## Phase 02.1 execution status
+
+Vitest and Playwright/axe-core configurations exist, but no checks executed because dependency installation and lockfile generation are blocked. Configured tests are not passing tests. Supabase RLS tests require local or separately approved synthetic infrastructure; none has been provisioned.
+
 | Layer | Focus |
 |---|---|
 | Unit | validation, state transitions, locale formatting, permissions, exact money/FX/balance calculations |

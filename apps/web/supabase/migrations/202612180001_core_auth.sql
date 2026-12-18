@@ -13,6 +13,8 @@ create or replace function public.is_admin()
 returns boolean language sql stable security definer set search_path = '' as $$
   select exists(select 1 from public.profiles p where p.id = (select auth.uid()) and p.is_admin = true)
 $$;
+revoke all on function public.is_admin() from public, anon;
+grant execute on function public.is_admin() to authenticated;
 
 create table public.clients (
   id uuid primary key default gen_random_uuid(),

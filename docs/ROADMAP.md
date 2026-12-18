@@ -22,11 +22,12 @@ Owner-only CRM with clients/contacts, lead history, orders/stages, institution d
 
 ## Milestones
 
-1. Phase 01 foundation (this phase).
-2. Phase 02 compatibility spike, reviewed schema, UI shell and secure local synthetic workflow.
-3. Phase 03 client/lead/order MVP and financial ledger.
-4. Phase 04 private document, tasks, reports, localization, accessibility and security hardening.
-5. Phase 05 demo isolation and recovery drills; production readiness decision.
-6. Separate approved integration project for website intake.
+1. Phase 01 foundation.
+2. Phase 02 application foundation; partially accepted pending runtime validation.
+3. Phase 02.1 resolve npm Arborist error, generate lockfile, and run install/build/lint/type/unit/E2E/workerd/RLS checks.
+4. Phase 03 client/lead/order MVP and financial ledger (requires explicit approval).
+5. Phase 04 private document, tasks, reports, localization, accessibility and security hardening.
+6. Phase 05 demo isolation and recovery drills; production readiness decision.
+7. Separate approved integration project for website intake.
 
 Future scope includes configurable workflows/currencies, advanced reporting, optional R2, notification automation, import/export, and website ingestion. Dependencies between milestones remain subject to architecture spike and cost review.

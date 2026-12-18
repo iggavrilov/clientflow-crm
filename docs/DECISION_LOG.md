@@ -16,3 +16,10 @@
 - **Rejected for now:** Next.js + vinext (beta) and Next.js + OpenNext (unneeded SSR adapter complexity). Revisit with a concrete server-rendering requirement.
 - **Security:** Supabase RLS is authoritative; client-side allowlist and routes are only UX gates. No demo bypass. Do not configure production until server-side policies and MFA are operational.
 - **Status:** install and runtime verification are blocked by npm DNS failure; Docker and Supabase CLI are absent, so local migration/RLS tests remain blocked.
+
+## 2026-12-18 — Phase 02.1 environment recovery
+
+- **Environment:** Node 22.21.1, npm 10.9.4, Git 2.52.0; standard registry configured; npm proxy settings null. Sandbox DNS reports Access denied and sandboxed npm had ENOTFOUND. Escalated registry metadata requests succeeded.
+- **Install failure refined:** escalated npm install fetched package metadata, then npm 10 Arborist crashed with `Cannot read properties of null (reading 'edgesOut')` while resolving Vitest optional peers. npm 11 attempt and omit-optional lockfile retry did not complete. No peer-dependency bypass used.
+- **Engine compatibility:** Cloudflare plugin 1.16 peer range is Vite ^6.1 || ^7 and Wrangler ^4.52; selected ranges satisfy it. Vite 7 requires Node ^20.19 or >=22.12, satisfied by local Node 22.21.1.
+- **Result:** no lockfile or installed dependencies. Build, lint, tests, app startup, and workerd checks remain blocked. No cloud, paid service, or system software was installed.

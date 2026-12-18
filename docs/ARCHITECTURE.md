@@ -4,7 +4,7 @@
 
 React + Vite + strict TypeScript single-page application with Cloudflare's official Vite plugin and Workers Static Assets as deployment candidate; Supabase Auth/Postgres/Storage. The CRM has no SEO requirement, so client rendering avoids a Next.js runtime adapter. Database RLS is the authoritative data boundary; browser route checks only improve UX. Never ship service-role credentials to the browser. Provider compatibility remains subject to successful install and runtime checks.
 
-The official Cloudflare Vite plugin supports React SPA assets and optional Worker APIs, running locally in workerd. Next.js vinext is beta; OpenNext supports Next 15/16. Neither SSR nor SEO is needed here, so React + Vite is the lower-complexity candidate.
+The official Cloudflare Vite plugin supports React SPA assets and optional Worker APIs, running locally in workerd. Its checked peer range accepts Vite 6.1/7 and Wrangler 4.52+. Next.js vinext is beta; OpenNext supports Next 15/16. Neither SSR nor SEO is needed here, so React + Vite is the lower-complexity candidate. Local runtime compatibility remains unverified because dependencies could not be installed.
 
 ```mermaid
 flowchart LR

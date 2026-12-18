@@ -8,11 +8,11 @@ Architecture and requirements are documented; application behavior is not implem
 
 ## Local prerequisites
 
-Node.js 22 LTS and npm 10 are the current local baseline. The scaffold is intentionally minimal; install dependencies only after Phase 01 review and architecture decision. Do not put secrets or customer data in this repository.
+Node.js 22.21.1 and npm 10.9.4 were present during Phase 02.1 diagnostics. Install with `npm ci` from `apps/web` once a package lock exists. Do not put secrets or customer data in this repository.
 
 ## Development
 
-The application scaffold is in `apps/web`. Planned commands and dependency versions are deliberately deferred until the Cloudflare compatibility proof of concept in Phase 02. Documentation is in English; the future UI defaults to Russian.
+The application scaffold is in `apps/web`; run `npm run dev` after dependencies are installed. Documentation is in English and the UI defaults to Russian. Lockfile and runtime checks remain blocked by the npm resolver error recorded in the decision log.
 
 ## Privacy
 
