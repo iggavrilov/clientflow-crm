@@ -1,6 +1,6 @@
 # Database design
 
-Use Postgres UUID primary keys, `timestamptz` in UTC, explicit currency codes, foreign keys, check constraints, and indexes for common owner-scoped search/filter paths. Enable RLS on every exposed table. Prefer soft archive for business records; immutable history/audit rows are append-only. The core migration is `apps/web/supabase/migrations/202612180001_core_auth.sql`; it has not yet been applied to archiveflow-dev.
+Use Postgres UUID primary keys, `timestamptz` in UTC, explicit currency codes, foreign keys, check constraints, and indexes for common owner-scoped search/filter paths. Enable RLS on every exposed table. Prefer soft archive for business records; immutable history/audit rows are append-only. The reviewed core migration is `apps/web/supabase/migrations/202612180001_core_auth.sql`; it has not yet been applied to `archiveflow-dev`.
 
 ```mermaid
 erDiagram
@@ -39,6 +39,66 @@ erDiagram
 
 Enforce currency exponent and amount bounds, valid enums, unique human order numbers, tenant/environment separation, and coherent document ownership. Derive balances from ledger entries in a transaction-safe service; record refunds as new entries. Avoid copying privileged secrets to rows. Exact schema and indexes follow in Phase 02 migration review.
 
-## Authorization foundation
+## Authorization and ownership foundation
 
-`profiles.id` references `auth.users`; an Auth trigger creates a non-admin profile. Administrator promotion must be an explicit owner SQL Editor action. `public.is_admin()` requires both the profile flag and JWT assurance level `aal2`; it uses a fixed empty search path, and execute is revoked from `PUBLIC` and `anon`. RLS policies on the seven core tables call this function and bind ownership to `auth.uid()`. Profiles are self-readable only. Authenticated has explicit table grants; anon has none. Authenticated cannot update profiles or mutate/delete audit rows. Static review only until applied and exercised against Postgres.
+`profiles.id` references `auth.users`; an Auth trigger creates a non-admin profile, syncs Auth email changes, and a backfill covers existing Auth users. The trigger never trusts user metadata for roles. Email uses a case-insensitive unique index. Administrator promotion is allowed only to the `postgres` database role; API roles cannot update profiles. `public.is_admin()` requires both the profile flag and JWT assurance level `aal2`; it has a fixed empty search path, owner `postgres`, and execute is revoked from `PUBLIC` and `anon`.
+
+Each business table has an RLS policy bound to the authenticated owner and administrator status. Restrictive AAL2 policies are additional gates on business tables. Explicit grants keep `anon` out, profiles read-only, history read-only, audit read-only, clients/contacts/leads without DELETE, and activities read/insert only. These grants work with automatic Data API grants disabled. Child ownership is enforced by composite foreign keys: contacts and leads reference `(client_id, owner_id)` and lead history references `(lead_id, owner_id)`. The current polymorphic activity trigger verifies client and lead owner references; when future entity tables are introduced, extend this validation before allowing their activity type.
+
+Database triggers maintain `updated_at`, append lead status history, and generate audit records for client/contact/lead mutations. Audit events keep only identifiers and controlled fields; authenticated clients cannot insert, update, delete, or truncate them. Clients are archived by setting `status='archived'` and `archived_at`; a database trigger rejects all client DELETE operations and child foreign keys use RESTRICT. The migration is intentionally non-idempotent and must run through the Supabase CLI migration runner so it is applied atomically.
+
+## Post-migration verification
+
+Run these read-only queries in the `archiveflow-dev` SQL Editor after the owner applies the migration. Expected results: all seven relations have RLS enabled; every core table has policies; all listed triggers exist; composite foreign keys use RESTRICT; authenticated has no direct audit/history insert or client delete, and anon has no client SELECT. A mismatch is a stop condition.
+
+```sql
+-- Relations and RLS state
+select c.relname, c.relrowsecurity, c.relforcerowsecurity
+from pg_class c join pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public'
+  and c.relname in ('profiles','clients','client_contacts','leads','lead_status_history','activities','audit_events')
+order by c.relname;
+
+-- Policy inventory, including permissive/restrictive and role scope
+select tablename, policyname, permissive, roles, cmd
+from pg_policies where schemaname = 'public' order by tablename, policyname;
+
+-- Explicit API privilege checks
+select
+  has_table_privilege('anon','public.clients','SELECT') as anon_can_read_clients,
+  has_table_privilege('authenticated','public.audit_events','INSERT') as auth_can_insert_audit,
+  has_table_privilege('authenticated','public.audit_events','UPDATE') as auth_can_update_audit,
+  has_table_privilege('authenticated','public.audit_events','DELETE') as auth_can_delete_audit,
+  has_table_privilege('authenticated','public.audit_events','TRUNCATE') as auth_can_truncate_audit,
+  has_table_privilege('authenticated','public.lead_status_history','INSERT') as auth_can_insert_history,
+  has_table_privilege('authenticated','public.clients','DELETE') as auth_can_delete_clients,
+  has_table_privilege('authenticated','public.profiles','UPDATE') as auth_can_update_profiles;
+
+-- Ownership foreign keys and delete behavior
+select conrelid::regclass as child_table, conname, pg_get_constraintdef(oid) as definition
+from pg_constraint
+where contype = 'f' and connamespace = 'public'::regnamespace
+  and conrelid in ('public.client_contacts'::regclass,'public.leads'::regclass,'public.lead_status_history'::regclass)
+order by 1, 2;
+
+-- Timestamp, history, audit, and deletion protection triggers
+select event_object_table, trigger_name, event_manipulation, action_timing
+from information_schema.triggers
+where trigger_schema = 'public'
+  and event_object_table in ('profiles','clients','client_contacts','leads','lead_status_history','audit_events')
+order by event_object_table, trigger_name, event_manipulation;
+
+-- SECURITY DEFINER inventory and fixed search paths
+select p.proname, pg_get_userbyid(p.proowner) as owner,
+       p.prosecdef as security_definer, p.proconfig as function_settings,
+       p.proacl as execute_acl
+from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+where n.nspname='public' and p.prosecdef
+order by p.proname;
+
+-- Auth users without profiles (expected zero after provisioning/backfill)
+select count(*) as auth_users_missing_profile
+from auth.users u left join public.profiles p on p.id=u.id where p.id is null;
+```
+
+For the privilege query, all values must be `false`. RLS policies should include restrictive `*_aal2_gate` policies for all business tables. Composite contact/lead/history FKs must show both owner and referenced ID columns and `ON DELETE RESTRICT`. `auth_users_missing_profile` should be zero. The security API and pgTAP suites add behavioral verification; catalog queries alone do not prove successful Auth MFA flows.

@@ -10,6 +10,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit --pretty",
     "test": "vitest run",
+    "test:security-api": "vitest run --config vitest.security-api.config.ts",
+    "test:security-db": "supabase test db",
     "test:watch": "vitest",
     "test:e2e": "playwright test"
   },

@@ -13,8 +13,11 @@
 
 - [x] Local Supabase URL and publishable key configured in ignored `.env.local`; example contains blanks only.
 - [x] Frontend allowlist removed as an authorization boundary; RLS design requires admin profile and MFA AAL2.
-- [ ] Verify project Data API, automatic grants, signup, and MFA settings in Dashboard.
+- [x] Owner confirmed Data API enabled, automatic grants disabled, email auth enabled, anonymous sign-ins disabled, TOTP enabled, and Enhanced MFA Security enabled.
+- [ ] Verify public signup is disabled and Site URL/redirect allowlist are correct in Dashboard.
+- [ ] Review the full existing public object inventory before migration.
 - [ ] Apply migration and inspect resulting schema/grants/RLS in archiveflow-dev.
 - [ ] Provision owner and synthetic non-admin users; verify TOTP and recovery.
 - [ ] Execute anonymous/non-admin/admin direct REST and RLS tests.
-- [ ] Successful Supabase API health/connectivity (Auth and REST root currently return `401 Invalid API key`).
+- [x] Owner confirmed Auth health returns HTTP 200 using the correct publishable key.
+- [ ] Run database and API security suites after applying the migration to a disposable synthetic test database.

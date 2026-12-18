@@ -37,4 +37,10 @@
 - **Authorized environment:** only owner-provisioned `archiveflow-dev` Free, West EU (Ireland); local config uses supplied publishable key in ignored `.env.local`, no service key.
 - **Authorization:** removed frontend email allowlist as an access decision. Client checks its own profile only after Auth AAL2; RLS `is_admin()` independently enforces admin profile and `aal2`.
 - **Provisioning:** migration creates non-admin profiles on Auth user creation. Owner must create the owner account in Dashboard then explicitly promote its profile in SQL Editor. Public signup must be disabled in settings.
-- **Status:** migration reviewed but not applied. Dashboard UI state capture timed out. Read-only Auth and REST roots both returned `401 Invalid API key`; the provided key cannot be verified as the active project's publishable key. Owner must confirm/correct it in Dashboard (do not share a secret key) and perform required settings/migration actions before integration tests.
+- **Status at the initial connectivity check:** migration reviewed but not applied. Initial read-only requests returned `401 Invalid API key`; the owner later confirmed the correct publishable key and Auth health HTTP 200. Signup restriction, redirect URL configuration, and existing object inventory remain to be verified before migration.
+
+## 2026-12-18 — Phase 02.4.1 database security hardening
+
+- **Scope:** replace the existing unapplied core migration, add pgTAP and PostgREST security suites, and update security/database/test guidance. No production deployment, new project, service-role frontend use, or customer data.
+- **Controls:** composite owner foreign keys, AAL2 restrictive RLS gates, minimal explicit Data API grants, guarded administrator promotion, Auth profile backfill/case-insensitive email uniqueness, automatic timestamps/status history, trigger-generated append-only audit events, and archive-only clients.
+- **Status:** migration is still unapplied. Owner confirmed Data API and MFA configuration, but signup restrictions, URL configuration, and existing object inventory were not confirmed. Typecheck, lint, unit tests, and production build completed; database/API suites require a disposable synthetic Supabase database and remain not run.

@@ -21,5 +21,7 @@ Thumbs.db
 *.dump
 *.sql
 *.sql.gz
+!apps/web/supabase/migrations/**/*.sql
+!apps/web/supabase/tests/**/*.sql
 uploads/
 storage/
