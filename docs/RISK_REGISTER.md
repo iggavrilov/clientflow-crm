@@ -12,3 +12,5 @@
 | R8 | Privacy obligations or cross-border processing are misunderstood | Medium / Critical | Data minimization, vendor/region review, retention and notice, qualified legal review | Owner; before real data |
 | R9 | Scope and maintenance exceed single-owner capacity | High / Medium | Prioritized MVP, small modules, avoid unnecessary dependencies, staged releases | Owner; each milestone |
 | R10 | Vendor pricing/free quota changes invalidate zero-cost target | Medium / High | Recheck costs before activation; alerts/quotas; exportable Postgres and object manifest | Owner; quarterly and before deploy |
+| R11 | Project grants or Auth settings permit public signup/anonymous access | Medium / Critical | Verify Data API, automatic grants, signup, MFA; explicit-grant migration and direct API deny tests | Owner; before any account/data |
+| R12 | AAL1 session or frontend allowlist bypass reaches CRM data | Medium / Critical | RLS `is_admin()` enforces `aal2` and protected profile role; verify direct PostgREST requests | Owner; after migration |

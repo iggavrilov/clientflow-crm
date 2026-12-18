@@ -24,10 +24,11 @@ Owner-only CRM with clients/contacts, lead history, orders/stages, institution d
 
 1. Phase 01 foundation.
 2. Phase 02 application foundation; partially accepted pending runtime validation.
-3. Phase 02.3 complete runtime validation and resolve remaining expanded E2E summary and local Supabase/RLS test gaps.
-4. Phase 03 client/lead/order MVP and financial ledger (requires explicit approval).
-5. Phase 04 private document, tasks, reports, localization, accessibility and security hardening.
-6. Phase 05 demo isolation and recovery drills; production readiness decision.
-7. Separate approved integration project for website intake.
+3. Phase 02.3 local runtime validation (completed with documented E2E limitations).
+4. Phase 02.4 apply reviewed schema, verify dashboard security settings, provision owner/TOTP and execute real RLS/API tests.
+5. Phase 03 client/lead/order MVP and financial ledger (requires explicit approval).
+6. Phase 04 private document, tasks, reports, localization, accessibility and security hardening.
+7. Phase 05 demo isolation and recovery drills; production readiness decision.
+8. Separate approved integration project for website intake.
 
 Future scope includes configurable workflows/currencies, advanced reporting, optional R2, notification automation, import/export, and website ingestion. Dependencies between milestones remain subject to architecture spike and cost review.

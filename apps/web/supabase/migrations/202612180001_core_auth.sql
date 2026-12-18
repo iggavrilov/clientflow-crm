@@ -11,10 +11,26 @@ create table public.profiles (
 
 create or replace function public.is_admin()
 returns boolean language sql stable security definer set search_path = '' as $$
-  select exists(select 1 from public.profiles p where p.id = (select auth.uid()) and p.is_admin = true)
+  select coalesce((select auth.jwt()->>'aal') = 'aal2', false)
+     and exists(select 1 from public.profiles p where p.id = (select auth.uid()) and p.is_admin = true)
 $$;
 revoke all on function public.is_admin() from public, anon;
 grant execute on function public.is_admin() to authenticated;
+
+create or replace function public.handle_new_auth_user()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.profiles(id, email, display_name)
+  values (new.id, coalesce(new.email, ''), coalesce(new.raw_user_meta_data->>'name', ''))
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+revoke all on function public.handle_new_auth_user() from public, anon, authenticated;
+
+create trigger on_auth_user_created_profile
+  after insert on auth.users
+  for each row execute function public.handle_new_auth_user();
 
 create table public.clients (
   id uuid primary key default gen_random_uuid(),
@@ -85,6 +101,7 @@ alter table public.activities enable row level security;
 alter table public.audit_events enable row level security;
 
 revoke all on public.profiles, public.clients, public.client_contacts, public.leads, public.lead_status_history, public.activities, public.audit_events from anon, authenticated;
+grant usage on schema public to authenticated;
 grant select on public.profiles to authenticated;
 grant select, insert, update, delete on public.clients, public.client_contacts, public.leads, public.activities to authenticated;
 grant select, insert on public.lead_status_history, public.audit_events to authenticated;

@@ -1,10 +1,10 @@
 # ArchiveFlow CRM
 
-Phase 01 foundation for a private archival research CRM and an isolated synthetic-data portfolio demo. No cloud resources, external accounts, or production data are used by this repository.
+Local foundation for a private archival research CRM and an isolated synthetic-data portfolio demo. The owner authorized one dedicated Supabase Free development project; no production data or deployment is connected.
 
 ## Status
 
-Phase 02.3 foundation: responsive shell, fail-closed login UI, and placeholder sections; business workflows are not implemented. See [project overview](docs/PROJECT_OVERVIEW.md), [architecture](docs/ARCHITECTURE.md), and [roadmap](docs/ROADMAP.md).
+Phase 02.4 foundation: responsive shell, Supabase Auth/MFA client, and placeholder sections; business workflows are not implemented. Database migration and project security settings await owner dashboard action. See [project overview](docs/PROJECT_OVERVIEW.md), [architecture](docs/ARCHITECTURE.md), and [roadmap](docs/ROADMAP.md).
 
 ## Local prerequisites
 
@@ -12,7 +12,7 @@ Node.js 22.21.1 and npm 10.9.4 were used. Owner confirmed dependencies and `pack
 
 ## Development
 
-From `apps/web`, run `npm run dev` for the local Vite/Workers runtime, `npm run typecheck`, `npm run lint`, `npm test`, or `npm run build`. Default locale is Russian. Cloudflare's optional `Request.cf` lookup uses a local placeholder when DNS is unavailable. E2E requires Playwright Chromium; see [test strategy](docs/TEST_STRATEGY.md) for verified results and limitations.
+From `apps/web`, run `npm run dev -- --host 127.0.0.1` for the local Vite/Workers runtime, `npm run typecheck`, `npm run lint`, `npm test`, or `npm run build`. Local Supabase values belong in ignored `.env.local`; copy names from `.env.example` and use only a publishable key. Default locale is Russian. Database RLS plus MFA AAL2, not frontend route state, authorizes CRM data. See [security](docs/SECURITY.md) for dashboard setup and verification status.
 
 ## Privacy
 

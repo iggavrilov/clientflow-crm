@@ -2,7 +2,7 @@
 
 ## Selected Phase 02 direction
 
-React + Vite + strict TypeScript single-page application with Cloudflare's official Vite plugin and Workers Static Assets as deployment candidate; Supabase Auth/Postgres/Storage. The CRM has no SEO requirement, so client rendering avoids a Next.js runtime adapter. Database RLS is the authoritative data boundary; browser route checks only improve UX. Never ship service-role credentials to the browser. Provider compatibility remains subject to successful install and runtime checks.
+React + Vite + strict TypeScript single-page application with Cloudflare's official Vite plugin and Workers Static Assets as deployment candidate; Supabase Auth/Postgres/Storage. The CRM has no SEO requirement, so client rendering avoids a Next.js runtime adapter. Database RLS is the authoritative data boundary. Browser-side route checks only improve UX. The browser uses a publishable key and user JWT; service-role credentials are never included. RLS checks both admin profile and MFA AAL2.
 
 The official Cloudflare Vite plugin supports React SPA assets and optional Worker APIs, running locally in workerd. Its checked peer range accepts Vite 6.1/7 and Wrangler 4.52+. Next.js vinext is beta; OpenNext supports Next 15/16. Neither SSR nor SEO is needed here, so React + Vite is the lower-complexity candidate. Local Worker build and app startup were verified; `Request.cf` metadata falls back to a placeholder when external DNS is unavailable.
 

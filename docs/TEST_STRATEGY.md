@@ -28,3 +28,9 @@ Vitest and Playwright/axe-core configurations exist, but no checks executed beca
 | Resilience | quota/outage handling, export/import, account-loss and provider migration drills |
 
 Playwright for browser flows, Vitest for unit/integration where suitable, axe-core for automated accessibility, API/DB-specific assertions, ESLint and TypeScript checks, and GitHub Actions for CI. CI must not have production secrets. Tests explicitly verify unauthorized users cannot read, mutate, enumerate, or download; demo cannot access production; public API can only submit validated inquiries; private documents cannot be reached through public URLs. Establish coverage thresholds after baseline rather than optimizing a vanity percentage.
+
+## Phase 02.4 integration status
+
+The owner-authorized project URL and supplied publishable key are configured locally. Read-only Auth and REST root requests returned HTTP 401 `Invalid API key`. The migration has not been applied because dashboard project settings and SQL Editor execution are unavailable to this session. Anonymous/non-admin/admin direct REST checks, invalid/expired session checks, registration status, TOTP enrollment/verification, and RLS behavior remain NOT RUN. No service-role key is used for tests. Owner dashboard actions are documented in `docs/SECURITY.md`.
+
+Locally after Phase 02.4 client/migration changes, `npm run typecheck`, `npm run lint`, `npm test` (1 test), and `npm run build` completed with exit code 0. The Worker build included `.env.local` values in ignored `dist/worker/.dev.vars`; the only configured key is publishable. Client bundle remains over 500 kB minified. Playwright E2E did not return a conclusive final summary in the latest run; do not count it as Phase 02.4 PASS.

@@ -31,3 +31,10 @@
 - Cloudflare Vite app starts locally; optional `Request.cf` fetch falls back because workers.cloudflare.com DNS is unavailable. No cloud deployment.
 - Accessibility test found three low-contrast text colors; colors were darkened. External Google Fonts were removed after browser console errors showed unresolved external requests.
 - Expanded E2E runner did not provide a final summary after capturing screenshot; only the earlier one-test login/axe run is confirmed PASS. Supabase/RLS tests remain blocked by no local Docker/CLI environment and no approved cloud project.
+
+## 2026-12-18 — Phase 02.4 Supabase security gate
+
+- **Authorized environment:** only owner-provisioned `archiveflow-dev` Free, West EU (Ireland); local config uses supplied publishable key in ignored `.env.local`, no service key.
+- **Authorization:** removed frontend email allowlist as an access decision. Client checks its own profile only after Auth AAL2; RLS `is_admin()` independently enforces admin profile and `aal2`.
+- **Provisioning:** migration creates non-admin profiles on Auth user creation. Owner must create the owner account in Dashboard then explicitly promote its profile in SQL Editor. Public signup must be disabled in settings.
+- **Status:** migration reviewed but not applied. Dashboard UI state capture timed out. Read-only Auth and REST roots both returned `401 Invalid API key`; the provided key cannot be verified as the active project's publishable key. Owner must confirm/correct it in Dashboard (do not share a secret key) and perform required settings/migration actions before integration tests.

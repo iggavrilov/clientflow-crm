@@ -7,6 +7,10 @@ export default defineConfig({
     url: "http://127.0.0.1:5173",
     reuseExistingServer: !process.env.CI,
     timeout: 60000,
-    env: { XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME ?? ".wrangler-state" },
+    env: {
+      XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME ?? ".wrangler-state",
+      VITE_SUPABASE_URL: "",
+      VITE_SUPABASE_PUBLISHABLE_KEY: "",
+    },
   },
 });
