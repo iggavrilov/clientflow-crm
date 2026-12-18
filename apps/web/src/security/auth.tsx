@@ -8,9 +8,9 @@ const client = supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supaba
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(client));
   useEffect(() => {
-    if (!client) { setLoading(false); return; }
+    if (!client) return;
     void client.auth.getSession().then(({ data }) => { setSession(data.session); setLoading(false); });
     const { data } = client.auth.onAuthStateChange((_event, value) => setSession(value));
     return () => data.subscription.unsubscribe();

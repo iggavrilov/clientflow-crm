@@ -4,15 +4,15 @@ Phase 01 foundation for a private archival research CRM and an isolated syntheti
 
 ## Status
 
-Architecture and requirements are documented; application behavior is not implemented. See [project overview](docs/PROJECT_OVERVIEW.md), [architecture](docs/ARCHITECTURE.md), and [roadmap](docs/ROADMAP.md).
+Phase 02.3 foundation: responsive shell, fail-closed login UI, and placeholder sections; business workflows are not implemented. See [project overview](docs/PROJECT_OVERVIEW.md), [architecture](docs/ARCHITECTURE.md), and [roadmap](docs/ROADMAP.md).
 
 ## Local prerequisites
 
-Node.js 22.21.1 and npm 10.9.4 were present during Phase 02.1 diagnostics. Install with `npm ci` from `apps/web` once a package lock exists. Do not put secrets or customer data in this repository.
+Node.js 22.21.1 and npm 10.9.4 were used. Owner confirmed dependencies and `package-lock.json` are present. Run `npm ci` from `apps/web` to reproduce; no pending esbuild/workerd scripts have been approved. Do not put secrets or customer data in this repository.
 
 ## Development
 
-The application scaffold is in `apps/web`; run `npm run dev` after dependencies are installed. Documentation is in English and the UI defaults to Russian. Lockfile and runtime checks remain blocked by the npm resolver error recorded in the decision log.
+From `apps/web`, run `npm run dev` for the local Vite/Workers runtime, `npm run typecheck`, `npm run lint`, `npm test`, or `npm run build`. Default locale is Russian. Cloudflare's optional `Request.cf` lookup uses a local placeholder when DNS is unavailable. E2E requires Playwright Chromium; see [test strategy](docs/TEST_STRATEGY.md) for verified results and limitations.
 
 ## Privacy
 

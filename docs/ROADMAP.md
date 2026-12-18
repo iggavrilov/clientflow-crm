@@ -24,7 +24,7 @@ Owner-only CRM with clients/contacts, lead history, orders/stages, institution d
 
 1. Phase 01 foundation.
 2. Phase 02 application foundation; partially accepted pending runtime validation.
-3. Phase 02.1 resolve npm Arborist error, generate lockfile, and run install/build/lint/type/unit/E2E/workerd/RLS checks.
+3. Phase 02.3 complete runtime validation and resolve remaining expanded E2E summary and local Supabase/RLS test gaps.
 4. Phase 03 client/lead/order MVP and financial ledger (requires explicit approval).
 5. Phase 04 private document, tasks, reports, localization, accessibility and security hardening.
 6. Phase 05 demo isolation and recovery drills; production readiness decision.

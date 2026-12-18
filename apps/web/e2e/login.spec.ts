@@ -5,6 +5,11 @@ test("login page is closed and accessible when backend is not configured", async
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Добро пожаловать" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Войти" })).toBeDisabled();
+  await expect(page.getByLabel("Электронная почта")).toBeVisible();
+  await expect(page.getByLabel("Пароль")).toBeVisible();
+  await page.screenshot({ path: "test-results/login-page.png", fullPage: true });
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("heading", { name: "Добро пожаловать" })).toBeVisible();
 });

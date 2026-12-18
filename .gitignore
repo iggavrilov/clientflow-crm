@@ -2,6 +2,9 @@ node_modules/
 .next/
 .open-next/
 .vinext/
+.wrangler-state/
+.wrangler/
+.playwright-browsers/
 dist/
 coverage/
 playwright-report/

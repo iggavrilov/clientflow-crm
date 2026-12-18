@@ -6,6 +6,15 @@ All fixtures and seed data are synthetic. English test names, reports, and docum
 
 Vitest and Playwright/axe-core configurations exist, but no checks executed because dependency installation and lockfile generation are blocked. Configured tests are not passing tests. Supabase RLS tests require local or separately approved synthetic infrastructure; none has been provisioned.
 
+## Phase 02.3 local execution
+
+- Installed dependency tree reported by `npm ls --depth=0`; owner confirmed `npm install`, 348 installed packages, 349 audited, zero vulnerabilities, lockfile present, and `npm install-scripts ls` passing. No pending esbuild/workerd scripts were approved or executed.
+- `npm run typecheck`: PASS (exit 0); `npm run lint`: PASS (exit 0); `npm test`: PASS (1 file, 1 test); `npm run build`: PASS (exit 0; Worker and client outputs produced). Build warns that the client bundle is about 504 kB minified. Wrangler logging was redirected to ignored `.wrangler-state` to avoid profile-path EPERM.
+- E2E with Chromium: one login-page smoke/accessibility run passed before expanding assertions (1 test). It verified login render, disabled sign-in when Supabase config is absent, and axe with no violations. Later expanded E2E added screenshot, labels, mobile viewport, and console-error checks; an intermediate run exposed remote Google Fonts DNS errors, so fonts were removed. The final expanded run reached the test and produced a screenshot but did not return a completed runner summary; mark expanded E2E INCONCLUSIVE, not PASS.
+- Browser console was clean of network errors after removing external font imports only insofar as the test's final assertion was not conclusively observed; verify on a completed run.
+- Cloudflare Vite dev server starts and serves the login app to Playwright. Cloudflare's optional `Request.cf` metadata lookup cannot resolve `workers.cloudflare.com` in this environment and falls back to a placeholder. Static asset and route behavior work in the browser smoke test. No deployment occurred.
+- No PostgreSQL/Supabase instance was available; migration/RLS tests are NOT RUN.
+
 | Layer | Focus |
 |---|---|
 | Unit | validation, state transitions, locale formatting, permissions, exact money/FX/balance calculations |

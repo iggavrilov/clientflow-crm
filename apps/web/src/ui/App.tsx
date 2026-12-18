@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { NavLink, Navigate, Route, Routes } from "react-router-dom";
+import { NavLink, Route, Routes } from "react-router-dom";
 import { Activity, Archive, Banknote, Bell, BriefcaseBusiness, Building2, ChevronLeft, ChevronRight, CircleHelp, FileText, LayoutDashboard, LogOut, Menu, Search, Settings, Users, X } from "lucide-react";
 import { useAuth } from "../security/auth";
 
