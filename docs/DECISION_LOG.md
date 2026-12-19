@@ -44,3 +44,10 @@
 - **Scope:** replace the existing unapplied core migration, add pgTAP and PostgREST security suites, and update security/database/test guidance. No production deployment, new project, service-role frontend use, or customer data.
 - **Controls:** composite owner foreign keys, AAL2 restrictive RLS gates, minimal explicit Data API grants, guarded administrator promotion, Auth profile backfill/case-insensitive email uniqueness, automatic timestamps/status history, trigger-generated append-only audit events, and archive-only clients.
 - **Status:** migration is still unapplied. Owner confirmed Data API and MFA configuration, but signup restrictions, URL configuration, and existing object inventory were not confirmed. Typecheck, lint, unit tests, and production build completed; database/API suites require a disposable synthetic Supabase database and remain not run.
+
+## 2026-12-19 — Phase 02.6 Supabase CLI preparation
+
+- **CLI:** Node.js 22.21.1, npm/npx 10.9.4; owner-approved `supabase@3.7.0` installed as an exact local dev dependency. `npx supabase --version` and CLI help confirm v3 remote/dry-run flags. No global install.
+- **Network/target:** restricted-shell DNS initially failed for the npm registry and Supabase host. Approved HTTPS operations succeeded; Auth health returned HTTP 200 and Auth settings returned `disable_signup=true`. The local publishable config's project reference matches `eoqmuzqqjwxdnhyewaba`; no key value is recorded. No DNS changes.
+- **Settings/config:** owner confirmed Dashboard Auth and URL configuration. Local CLI config keeps email provider enabled and local signup disabled. Required local redirect is `http://127.0.0.1:5173`.
+- **Status:** Docker is unavailable and will not be installed in this phase. Owner CLI authentication is not configured in the isolated CLI state, so linking, remote migration history, object inventory, and read-only remote dry run are pending owner login and secure database-password entry. pgTAP requires a local stack; API security tests do not require Docker but require the migration and synthetic credentials. No migration was applied or administrator created.

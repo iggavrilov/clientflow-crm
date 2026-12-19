@@ -3,6 +3,8 @@ node_modules/
 .open-next/
 .vinext/
 .wrangler-state/
+apps/web/.supabase-cli-home/
+apps/web/supabase/.temp/
 .wrangler/
 .playwright-browsers/
 dist/
