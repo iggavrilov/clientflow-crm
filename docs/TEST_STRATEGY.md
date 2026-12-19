@@ -76,3 +76,19 @@ The previous E2E Playwright run did not return a conclusive final summary; it re
 | Trigger audit rows | 6 rows; IDs `5513e268-da31-4dfb-b2c1-900ad01a5542`, `3d0e0824-55eb-43cf-ad32-332fbd2edaf2`, `2939b74c-a9f0-4edc-9bde-ddd469242d15`, `96a467d6-a570-4b8c-9afe-2a307ac471d8`, `f306b79d-3193-4b1f-91d1-b9c55a946c25`, `12f6e175-9080-4c9d-9adb-e8c373c7b042` | append-only; client/contact/lead mutations |
 
 The synthetic test passwords, TOTP secrets and factor IDs remain only in ignored `apps/web/.env.test.local`. They are not included in reports or Git. The personal administrator account was not used for destructive tests.
+
+## Phase 03 implementation status (2026-12-19)
+
+The local web app now contains client list/search/filter/sort/detail/create/edit/archive/restore, contact methods with normalized duplicate review and safe communication links, incoming request list/create/detail/status updates, status history display, client association or atomic new-client creation, request conversion, and live dashboard counts/recent requests. Unit tests cover contact normalization, safe links, and date handling. The UI-only Playwright runner now starts and closes Vite inside its test lifecycle. The previous `webServer` child-process mode printed a passing test and stalled at termination on Windows; in-worker Vite cleanup is awaited and returns a final summary.
+
+- **PASS:** local unit suite (3 files, 10 tests), TypeScript, ESLint, UI-only login/accessibility Playwright (1 test, final summary).
+- **PASS:** production build completed after route splitting and explicit framework/Supabase chunks. Largest chunks are `framework` 260.53 kB and `supabase` 229.25 kB; Vite's 500 kB warning is resolved. Set `XDG_CONFIG_HOME` to ignored project-local `.wrangler-state` during the build so Wrangler does not write to the restricted user-profile log path.
+- **BLOCKED / NOT RUN:** remote Phase 03 PostgREST/API acceptance because the local migration draft is unapplied and remote migrations are gated on owner approval. Do not run the new workflows against the old schema.
+- **BLOCKED / NOT RUN:** pgTAP requires Docker, which is unavailable and will not be installed. No database mutation was made in this phase.
+- **NOT RUN:** live client/request E2E and responsive authenticated UI checks; these need the migration and synthetic AAL2 session after owner approval.
+
+Manual UI acceptance after migration approval: sign into `archiveflow-dev` using a synthetic AAL2 administrator; create a client with multiple contacts and a primary contact; review duplicate candidates and deliberately keep a shared contact separate; search/filter/sort and reopen the record; edit and archive/restore it; register a request for an existing client and for a new client; change status and review automatic history; convert an eligible request and verify the client becomes active. Confirm a non-admin/AAL1 session sees no business data, and verify mobile widths and keyboard-only navigation. Keep all records clearly synthetic and retain audit/history evidence.
+
+Phase 02.8 pgTAP, owner MFA state, password recovery delivery and production security acceptance remain outstanding. Phase 03 is not production-ready.
+
+The database suite now includes seven additional Phase 03 assertions for generated client references, client/contact atomic creation and normalization, atomic request creation, automatic history, guarded conversion, and client activation. The plan count is 34. These assertions are **NOT RUN** because Docker/local Supabase is unavailable and the new migration is not approved/applied remotely.

@@ -74,3 +74,10 @@
 - **Data handling:** all test rows are synthetic and retained; their UUID inventory is in `TEST_STRATEGY.md`. Client delete is guarded and audit/history are append-only, so no cleanup bypass was used. Local test credentials/MFA seeds remain only in ignored configuration.
 - **Limitations:** pgTAP not run because Docker is unavailable. Owner account AAL2 and password recovery email delivery remain unverified. The production build succeeds with a large-bundle warning.
 - **Phase 03:** security acceptance supports readiness review but does not authorize implementation. Phase 03 remains not started pending explicit owner approval.
+
+## 2026-12-19 — Phase 03 clients and incoming requests
+
+- **Authorization:** owner explicitly approved local Phase 03 development. Existing RLS, AAL2, owner isolation, audit controls, and synthetic-only policy remain mandatory; no remote migration was approved or applied in this work.
+- **Implementation:** reused `clients`, `client_contacts`, `leads`, and status history. Prepared an additive migration for references, searchable fields, contact normalization, follow-up/assessment fields, and atomic security-invoker RPCs for creation and conversion. Built Russian client and incoming-request routes plus dashboard counts/recent requests.
+- **Validation:** local TypeScript, ESLint, unit tests, build, and UI-only Playwright run. UI Playwright teardown was fixed by managing Vite lifecycle from the test worker; it now exits with a final result. Production bundle warning remains under investigation. New-schema API tests, pgTAP, and authenticated feature E2E remain gated or blocked because the migration is unapplied/Docker unavailable.
+- **Next gate:** owner approval is required before the Phase 03 migration is applied to `archiveflow-dev`. Do not proceed to Phase 04 without separate explicit approval.

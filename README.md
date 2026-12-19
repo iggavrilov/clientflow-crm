@@ -4,7 +4,7 @@ Local foundation for a private archival research CRM and an isolated synthetic-d
 
 ## Status
 
-Phase 02.4 foundation: responsive shell, Supabase Auth/MFA client, and placeholder sections; business workflows are not implemented. Database migration and project security settings await owner dashboard action. See [project overview](docs/PROJECT_OVERVIEW.md), [architecture](docs/ARCHITECTURE.md), and [roadmap](docs/ROADMAP.md).
+Phase 03 client and incoming-request workflows are implemented in the local application. Phase 02.8 synthetic security acceptance is accepted for development only; production readiness is not approved. The Phase 03 additive migration is a local draft and has not been applied to `archiveflow-dev`, so these data-backed routes require the migration before they can operate against the remote schema. See [requirements](docs/REQUIREMENTS.md), [database design](docs/DATABASE_DESIGN.md), [security](docs/SECURITY.md), and [roadmap](docs/ROADMAP.md).
 
 ## Local prerequisites
 
@@ -12,7 +12,7 @@ Node.js 22.21.1 and npm 10.9.4 were used. Owner confirmed dependencies and `pack
 
 ## Development
 
-From `apps/web`, run `npm run dev -- --host 127.0.0.1` for the local Vite/Workers runtime, `npm run typecheck`, `npm run lint`, `npm test`, or `npm run build`. Local Supabase values belong in ignored `.env.local`; copy names from `.env.example` and use only a publishable key. Default locale is Russian. Database RLS plus MFA AAL2, not frontend route state, authorizes CRM data. See [security](docs/SECURITY.md) for dashboard setup and verification status.
+From `apps/web`, run `npm run dev -- --host 127.0.0.1` for the local Vite/Workers runtime, `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:e2e`, or `npm run build`. Local Supabase values belong in ignored `.env.local`; copy names from `.env.example` and use only a publishable key. Default locale is Russian. Database RLS plus MFA AAL2, not frontend route state, authorizes CRM data. See [security](docs/SECURITY.md) for environment status and migration procedure.
 
 ## Privacy
 

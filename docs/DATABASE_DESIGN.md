@@ -129,3 +129,17 @@ returning id, email, is_admin;
 ```
 
 The first query must return `postgres`; the update must return exactly the single owner profile confirmed by the owner. Do not use this statement for a test identity or an unconfirmed UUID.
+
+## Phase 03 local migration draft (not applied)
+
+`202612190001_phase03_clients_inquiries.sql` adds generated client references (`CL-######`), Latin-script names, preferred channel, a generated simple-language search vector, follow-up indexes, a missing contact `updated_at`, and assessment/notes/follow-up/conversion fields on leads. It canonicalizes contact values before writes and aborts on normalized duplicate contact collisions. Primary contact uniqueness is one per client; a fixed-path `SECURITY DEFINER` trigger demotes the prior primary in the same transaction. New security-invoker RPCs create a client with contacts atomically, register a request with either an existing or new client, and convert an eligible request to active engagement. Each RPC checks `public.is_admin()` (including AAL2); execute is revoked from `PUBLIC` and `anon` and granted only to `authenticated`. No table grants, RLS policies, or ownership constraints are broadened.
+
+The migration has not been applied remotely. Before applying it, inspect the target catalog and history, review the migration diff, run it in a disposable local Supabase stack with the security suite, and obtain owner approval. Never use `db reset` against `archiveflow-dev`. Phase 03 API acceptance that depends on the new columns/RPCs is blocked until an approved migration is applied and verified.
+
+## Phase 03 client and request workflows (2026-12-19)
+
+- Client records extend the existing `clients` table. Generated stable references/search vectors and normalized contact duplicate candidates avoid a parallel client model. Duplicate matches require human judgment; ambiguous records are never merged automatically.
+- Incoming requests continue to use `leads` and automatic `lead_status_history`. Database RPCs atomically create a new client with contacts plus request, or convert an eligible request into active engagement. Full order creation remains a later milestone.
+- The dashboard shows only metrics supported by the implemented client/request tables; order/payment metrics remain explicitly unavailable.
+- The additive migration `202612190001_phase03_clients_inquiries.sql` is local and unapplied. It must be approved and applied separately before the app can use its added fields/RPCs against `archiveflow-dev`; remote migration application is never automatic.
+- Phase 03 does not connect the public website, alter Formspree, expand table grants, create Orders/documents/payments, or claim production readiness.
