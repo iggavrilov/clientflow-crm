@@ -1,6 +1,6 @@
 # Database design
 
-Use Postgres UUID primary keys, `timestamptz` in UTC, explicit currency codes, foreign keys, check constraints, and indexes for common owner-scoped search/filter paths. Enable RLS on every exposed table. Prefer soft archive for business records; immutable history/audit rows are append-only. The reviewed core migration is `apps/web/supabase/migrations/202612180001_core_auth.sql`; it has not yet been applied to `archiveflow-dev`.
+Use Postgres UUID primary keys, `timestamptz` in UTC, explicit currency codes, foreign keys, check constraints, and indexes for common owner-scoped search/filter paths. Enable RLS on every exposed table. Prefer soft archive for business records; immutable history/audit rows are append-only. The core migration is `apps/web/supabase/migrations/202612180001_core_auth.sql`.
 
 ```mermaid
 erDiagram
@@ -49,7 +49,7 @@ Database triggers maintain `updated_at`, append lead status history, and generat
 
 ## Post-migration verification
 
-Run these read-only queries in the `archiveflow-dev` SQL Editor after the owner applies the migration. Expected results: all seven relations have RLS enabled; every core table has policies; all listed triggers exist; composite foreign keys use RESTRICT; authenticated has no direct audit/history insert or client delete, and anon has no client SELECT. A mismatch is a stop condition.
+These read-only queries were run in the `archiveflow-dev` database after migration `202612180001` was applied. They can be rerun in SQL Editor to verify the current state. Expected results: all seven relations have RLS enabled; every core table has policies; all listed triggers exist; composite foreign keys use RESTRICT; authenticated has no direct audit/history insert or client delete, and anon has no client SELECT. A mismatch is a stop condition.
 
 ```sql
 -- Relations and RLS state
@@ -81,6 +81,12 @@ where contype = 'f' and connamespace = 'public'::regnamespace
   and conrelid in ('public.client_contacts'::regclass,'public.leads'::regclass,'public.lead_status_history'::regclass)
 order by 1, 2;
 
+-- Auth profile provisioning trigger (must be on auth.users)
+select event_object_schema, event_object_table, trigger_name, event_manipulation
+from information_schema.triggers
+where event_object_schema = 'auth' and event_object_table = 'users'
+  and trigger_name = 'on_auth_user_profile_sync';
+
 -- Timestamp, history, audit, and deletion protection triggers
 select event_object_table, trigger_name, event_manipulation, action_timing
 from information_schema.triggers
@@ -102,3 +108,24 @@ from auth.users u left join public.profiles p on p.id=u.id where p.id is null;
 ```
 
 For the privilege query, all values must be `false`. RLS policies should include restrictive `*_aal2_gate` policies for all business tables. Composite contact/lead/history FKs must show both owner and referenced ID columns and `ON DELETE RESTRICT`. `auth_users_missing_profile` should be zero. The security API and pgTAP suites add behavioral verification; catalog queries alone do not prove successful Auth MFA flows.
+
+## Phase 02.7 verified state (2026-12-19)
+
+The owner approved applying only `202612180001_core_auth.sql` to `archiveflow-dev` (`eoqmuzqqjwxdnhyewaba`). The migration file SHA-256 was `4CEA091D50B5303674447BE57C83A6D0DD307B15D8D4BF1B84996C6027942C43`; its working tree contents matched the committed version before application. The pre-apply history/dry run showed exactly that one migration pending. The CLI applied it successfully, and the post-apply migration list matches local and remote version `202612180001`. A correctly rooted post-apply dry run reported `upToDate=true` with no pending migrations.
+
+Read-only catalog verification found exactly seven expected public tables, RLS enabled on each, six restrictive AAL2 gate policies, three composite ownership foreign keys with `ON DELETE RESTRICT`, all timestamp/history/audit/archive triggers, six SECURITY DEFINER functions owned by `postgres` with an empty search path and no unexpected API execution rights, case-insensitive profile email uniqueness, and expected effective grants. `anon` has no table privileges; `authenticated` has no profile update, client delete, audit insert/update/delete/truncate, or status-history insert privilege. The AAL2 workspace behavior remains subject to the synthetic-account API test and owner first-login check.
+
+The Auth health endpoint returned HTTP 200; Auth settings report `disable_signup=true`. A direct anonymous PostgREST read of `clients` returned HTTP 401. The owner account has not been created, no administrator promotion was performed, and no TOTP factor was enrolled during this phase. Keep the prepared SQL below owner-confirmed and run it only after the owner requests promotion:
+
+```sql
+select current_user;
+
+update public.profiles
+set is_admin = true, updated_at = now()
+where id = 'OWNER-AUTH-UUID'
+  and lower(email) = lower('OWNER-EMAIL')
+  and is_admin = false
+returning id, email, is_admin;
+```
+
+The first query must return `postgres`; the update must return exactly the single owner profile confirmed by the owner. Do not use this statement for a test identity or an unconfirmed UUID.
