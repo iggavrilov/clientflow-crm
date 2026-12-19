@@ -2,7 +2,7 @@
 -- Fixtures are synthetic and the transaction rolls back all Auth/business rows.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(26);
+select plan(34);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -62,6 +62,26 @@ select ok((select updated_at > created_at from public.leads where id='f3000000-0
 update public.clients set status='archived', archived_at=clock_timestamp() where id='f2000000-0000-4000-8000-000000000001';
 select is((select status from public.clients where id='f2000000-0000-4000-8000-000000000001'), 'archived', 'client can be archived');
 select throws_ok($$delete from public.clients where id='f2000000-0000-4000-8000-000000000001'$$, 'P0001', 'clients must be archived, not deleted', 'database blocks permanent client deletion');
+
+set local request.jwt.claim.sub = 'f1000000-0000-4000-8000-000000000001';
+set local request.jwt.claims = '{"sub":"f1000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}';
+set local role authenticated;
+select ok((select client_reference ~ '^CL-[0-9]{6,}$' from public.clients where id='f2000000-0000-4000-8000-000000000001'), 'client reference is generated in a human-readable format');
+select is((select count(*)::int from public.create_client_with_contacts(
+  '{"first_name":"Synthetic Phase03 Contact","last_name":"Fixture"}'::jsonb,
+  '[{"kind":"email","value":" QA.Phase03@Example.Invalid ","is_primary":true}]'::jsonb
+)), 1, 'client and contact creation RPC is atomic and available at AAL2');
+select is((select normalized_value from public.client_contacts c join public.clients cl on cl.id=c.client_id where cl.first_name='Synthetic Phase03 Contact'), 'qa.phase03@example.invalid', 'database canonicalizes contact values');
+select is((select count(*)::int from public.create_incoming_request(
+  null,
+  '{"first_name":"Synthetic Phase03 Request","last_name":"Fixture"}'::jsonb,
+  '[]'::jsonb, 'synthetic test', 'SYNTHETIC_PHASE03_REQUEST', 'Free initial assessment', 'Private synthetic note', null
+)), 1, 'request RPC creates a new client and request together');
+select is((select count(*)::int from public.lead_status_history h join public.leads l on l.id=h.lead_id where l.inquiry='SYNTHETIC_PHASE03_REQUEST'), 1, 'request creation automatically records initial status history');
+select is((select count(*)::int from public.convert_incoming_request((select id from public.leads where inquiry='SYNTHETIC_PHASE03_REQUEST'))), 1, 'eligible request can be converted through its guarded RPC');
+select is((select status from public.clients c join public.leads l on l.client_id=c.id where l.inquiry='SYNTHETIC_PHASE03_REQUEST'), 'active', 'conversion activates the linked client');
+select is((select count(*)::int from public.lead_status_history h join public.leads l on l.id=h.lead_id where l.inquiry='SYNTHETIC_PHASE03_REQUEST'), 2, 'conversion appends status history');
+reset role;
 
 select * from finish();
 rollback;

@@ -261,6 +261,60 @@ describe("ArchiveFlow Supabase security API", () => {
     if (updatedClient.error) throw updatedClient.error;
     expect(new Date(updatedClient.data.updated_at).getTime()).toBeGreaterThan(new Date(inserted.data.updated_at).getTime());
 
+    const suffix = Date.now().toString();
+    const duplicateEmail = `synthetic.phase03.${suffix}@example.invalid`;
+    const phase03Client = await admin.rpc("create_client_with_contacts", {
+      p_client: { first_name: `SYNTHETIC_PHASE03_${suffix}`, last_name: "CLIENT" },
+      p_contacts: [{ kind: "email", value: duplicateEmail.toUpperCase(), label: "synthetic acceptance", is_primary: true }],
+    });
+    if (phase03Client.error) throw phase03Client.error;
+    expect(phase03Client.data).toMatch(/^[0-9a-f-]{36}$/i);
+    const phase03ClientRow = await admin.from("clients").select("id,client_reference").eq("id", phase03Client.data).single();
+    expect(phase03ClientRow.error).toBeNull();
+    expect(phase03ClientRow.data.client_reference).toMatch(/^CL-\d{6,}$/);
+    const normalizedContact = await admin.from("client_contacts").select("id,normalized_value").eq("client_id", phase03Client.data).single();
+    expect(normalizedContact.data?.normalized_value).toBe(duplicateEmail);
+    const contactAudit = await admin.from("audit_events").select("metadata").eq("target_id", normalizedContact.data!.id).eq("action", "insert");
+    expect(contactAudit.error).toBeNull();
+    expect(JSON.stringify(contactAudit.data)).not.toContain(duplicateEmail);
+
+    const secondDuplicateClient = await admin.rpc("create_client_with_contacts", {
+      p_client: { first_name: `SYNTHETIC_PHASE03_DUPLICATE_${suffix}` },
+      p_contacts: [{ kind: "email", value: duplicateEmail, label: "shared synthetic contact", is_primary: true }],
+    });
+    if (secondDuplicateClient.error) throw secondDuplicateClient.error;
+    expect(secondDuplicateClient.data).not.toBe(phase03Client.data);
+    const duplicateCandidates = await admin.from("client_contacts").select("client_id").eq("kind", "email").eq("normalized_value", duplicateEmail);
+    expect(duplicateCandidates.data?.map(row => row.client_id)).toEqual(expect.arrayContaining([phase03Client.data, secondDuplicateClient.data]));
+
+    const phase03Request = await admin.rpc("create_incoming_request", {
+      p_client_id: phase03Client.data,
+      p_new_client: null,
+      p_contacts: [],
+      p_source: "synthetic acceptance",
+      p_inquiry: `SYNTHETIC_PHASE03_REQUEST_${suffix}`,
+      p_initial_assessment: "Synthetic free assessment",
+      p_internal_notes: "Synthetic internal test note",
+      p_next_follow_up_at: null,
+    });
+    if (phase03Request.error) throw phase03Request.error;
+    const phase03Lead = phase03Request.data[0];
+    expect(phase03Lead.client_id).toBe(phase03Client.data);
+    const phase03HistoryBefore = await admin.from("lead_status_history").select("id").eq("lead_id", phase03Lead.lead_id);
+    expect(phase03HistoryBefore.data).toHaveLength(1);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const phase03Status = await admin.from("leads").update({ status: "contacted" }).eq("id", phase03Lead.lead_id).select("updated_at").single();
+    if (phase03Status.error) throw phase03Status.error;
+    const phase03HistoryAfter = await admin.from("lead_status_history").select("new_status").eq("lead_id", phase03Lead.lead_id).order("changed_at");
+    expect(phase03HistoryAfter.data?.map(row => row.new_status)).toEqual(["new_inquiry", "contacted"]);
+    const converted = await admin.rpc("convert_incoming_request", { p_lead_id: phase03Lead.lead_id });
+    if (converted.error) throw converted.error;
+    const convertedClient = await admin.from("clients").select("status").eq("id", phase03Client.data).single();
+    const convertedLead = await admin.from("leads").select("status,converted_at").eq("id", phase03Lead.lead_id).single();
+    expect(convertedClient.data?.status).toBe("active");
+    expect(convertedLead.data?.status).toBe("converted");
+    expect(convertedLead.data?.converted_at).toBeTruthy();
+
     const archivedAt = new Date().toISOString();
     const archived = await admin.from("clients").update({ status: "archived", archived_at: archivedAt }).eq("id", syntheticClientId).select("id").single();
     expect(archived.error).toBeNull();

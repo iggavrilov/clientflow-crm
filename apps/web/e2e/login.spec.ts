@@ -1,5 +1,19 @@
 import { expect, test } from "@playwright/test";
+import { createServer, type ViteDevServer } from "vite";
 import AxeBuilder from "@axe-core/playwright";
+
+let viteServer: ViteDevServer;
+test.beforeAll(async () => {
+  process.env.VITE_SUPABASE_URL = "";
+  process.env.VITE_SUPABASE_PUBLISHABLE_KEY = "";
+  viteServer = await createServer({
+    configFile: "vite.ui-test.config.ts",
+    server: { host: "127.0.0.1", port: 5174, strictPort: true },
+    envFile: false,
+  });
+  await viteServer.listen();
+});
+test.afterAll(async () => { await viteServer?.close(); });
 
 test("login page is closed and accessible when backend is not configured", async ({ page }) => {
   await page.goto("/");

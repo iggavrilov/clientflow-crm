@@ -5,7 +5,8 @@ import { demoAuthEnabled, supabasePublishableKey, supabaseUrl } from "./config";
 type MfaStart = { factorId: string; challengeId: string; qrCode?: string };
 type AuthState = { session: Session | null; loading: boolean; configured: boolean; authorized: boolean; signIn: (email: string, password: string) => Promise<string | null>; resetPassword: (email: string) => Promise<string | null>; startMfa: () => Promise<MfaStart | null>; verifyMfa: (factorId: string, challengeId: string, code: string) => Promise<string | null>; signOut: () => Promise<void> };
 const AuthContext = createContext<AuthState | null>(null);
-const client = supabaseUrl && supabasePublishableKey ? createClient(supabaseUrl, supabasePublishableKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
+export const supabaseClient = supabaseUrl && supabasePublishableKey ? createClient(supabaseUrl, supabasePublishableKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
+const client = supabaseClient;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
