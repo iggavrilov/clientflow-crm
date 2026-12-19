@@ -13,7 +13,7 @@
     "test:security-api": "vitest run --config vitest.security-api.config.ts",
     "test:security-db": "supabase test db",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test --config playwright.ui.config.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.90.1",

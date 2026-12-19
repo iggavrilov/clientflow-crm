@@ -44,8 +44,15 @@ function currentTotp(secret: string): string {
   return String(binary % 1_000_000).padStart(6, "0");
 }
 
-const client = () => createClient(env.url!, env.key!, {
-  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+const storedSessions = new Map<string, string>();
+const sessionStorage = {
+  getItem: (key: string) => storedSessions.get(key) ?? null,
+  setItem: (key: string, value: string) => { storedSessions.set(key, value); },
+  removeItem: (key: string) => { storedSessions.delete(key); },
+};
+
+const client = (persistSession = false) => createClient(env.url!, env.key!, {
+  auth: { persistSession, storage: persistSession ? sessionStorage : undefined, autoRefreshToken: false, detectSessionInUrl: false },
 });
 
 let admin: SupabaseClient;
@@ -67,7 +74,7 @@ describe("ArchiveFlow Supabase security API", () => {
     const userWrite = await nonAdmin.from("clients").insert({ owner_id: userLogin.data.user.id, first_name: "Synthetic denied" });
     expect(userWrite.error, "authenticated non-admin write must be denied").not.toBeNull();
 
-    admin = client();
+    admin = client(true);
     const adminLogin = await admin.auth.signInWithPassword({ email: env.adminEmail!, password: env.adminPassword! });
     if (adminLogin.error) throw adminLogin.error;
     adminUserId = adminLogin.data.user.id;
@@ -86,6 +93,8 @@ describe("ArchiveFlow Supabase security API", () => {
     if (verified.error) throw verified.error;
     const aal2 = await admin.auth.mfa.getAuthenticatorAssuranceLevel();
     expect(aal2.data.currentLevel).toBe("aal2");
+    const persistedSession = await client(true).auth.getSession();
+    expect(persistedSession.data.session?.user.id, "AAL2 session survives Auth client recreation").toBe(adminUserId);
     const allowedAtAal2 = await admin.from("clients").select("id").limit(1);
     expect(allowedAtAal2.error).toBeNull();
   }, 30_000);
@@ -139,5 +148,10 @@ describe("ArchiveFlow Supabase security API", () => {
     expect(archived.error).toBeNull();
     const deleted = await admin.from("clients").delete().eq("id", syntheticClientId);
     expect(deleted.error, "normal API client deletion must be denied").not.toBeNull();
+
+    const signedOut = await admin.auth.signOut();
+    expect(signedOut.error).toBeNull();
+    const afterLogout = await client(true).auth.getSession();
+    expect(afterLogout.data.session, "logout clears the persisted session").toBeNull();
   });
 });

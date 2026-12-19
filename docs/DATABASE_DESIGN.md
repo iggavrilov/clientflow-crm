@@ -115,7 +115,7 @@ The owner approved applying only `202612180001_core_auth.sql` to `archiveflow-de
 
 Read-only catalog verification found exactly seven expected public tables, RLS enabled on each, six restrictive AAL2 gate policies, three composite ownership foreign keys with `ON DELETE RESTRICT`, all timestamp/history/audit/archive triggers, six SECURITY DEFINER functions owned by `postgres` with an empty search path and no unexpected API execution rights, case-insensitive profile email uniqueness, and expected effective grants. `anon` has no table privileges; `authenticated` has no profile update, client delete, audit insert/update/delete/truncate, or status-history insert privilege. The AAL2 workspace behavior remains subject to the synthetic-account API test and owner first-login check.
 
-The Auth health endpoint returned HTTP 200; Auth settings report `disable_signup=true`. A direct anonymous PostgREST read of `clients` returned HTTP 401. The owner account has not been created, no administrator promotion was performed, and no TOTP factor was enrolled during this phase. Keep the prepared SQL below owner-confirmed and run it only after the owner requests promotion:
+The Auth health endpoint returned HTTP 200; Auth settings report `disable_signup=true`. A direct anonymous PostgREST read of `clients` returned HTTP 401. At Phase 02.7 close, owner account creation, administrator promotion and TOTP enrollment had not been performed by this session. Keep the prepared SQL below owner-confirmed and run it only after the owner requests promotion:
 
 ```sql
 select current_user;

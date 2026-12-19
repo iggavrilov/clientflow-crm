@@ -11,11 +11,14 @@ Owner-only CRM with clients/contacts, lead history, orders/stages, institution d
 | P0 | Cloudflare/Next compatibility spike and hosting decision | representative feature matrix and local/preview build |
 | P0 | Postgres schema, RLS threat model, environment isolation | reviewed migrations and deny tests |
 | P0 | Auth/session and owner provisioning | MFA and unauthorized access tests |
+| P0 | Authentication acceptance | Independently verify TOTP AAL2, persisted session, logout and recovery using approved synthetic accounts |
 | P0 | Client/contact/lead lifecycle | CRUD, duplicate review, history E2E |
 | P0 | Orders, stages, institution, tasks | deadline/state workflows E2E |
 | P0 | Exact ledger calculations | currency/refund/rounding test matrix |
 | P0 | Private file lifecycle | authorized download and bypass denial tests |
 | P1 | Dashboard/reporting and localization | responsive, locale, accessibility evidence |
+| P1 | Replace dashboard/navigation placeholders | live metrics, recent requests, tasks, new request action, search, identity/settings |
+| P1 | Implement CRM section routes | clients, inquiries, orders, documents, finance, tasks, institutions, services, reports and backup modules |
 | P1 | Encrypted export/restore | isolated restore drill and checksums |
 | P2 | Synthetic public demo | independent env and isolation proof |
 | P2 | Website intake Worker | abuse, idempotency, failure, rollback proof |
@@ -23,12 +26,13 @@ Owner-only CRM with clients/contacts, lead history, orders/stages, institution d
 ## Milestones
 
 1. Phase 01 foundation.
-2. Phase 02 application foundation; partially accepted pending runtime validation.
+2. Phase 02 application foundation; local runtime validation completed, authentication acceptance remains open.
 3. Phase 02.3 local runtime validation (completed with documented E2E limitations).
-4. Phase 02.4 apply reviewed schema, verify dashboard security settings, provision owner/TOTP and execute real RLS/API tests.
-5. Phase 03 client/lead/order MVP and financial ledger (requires explicit approval).
-6. Phase 04 private document, tasks, reports, localization, accessibility and security hardening.
-7. Phase 05 demo isolation and recovery drills; production readiness decision.
-8. Separate approved integration project for website intake.
+4. Phase 02.4/02.7 reviewed schema application and database catalog security verification (completed for `archiveflow-dev`).
+5. Phase 02.8 authentication acceptance; synthetic API tests are pending owner approval and owner-session MFA acceptance remains manual.
+6. Phase 03 client/lead/order MVP and financial ledger (requires explicit approval; not started).
+7. Phase 04 private document, tasks, reports, localization, accessibility and security hardening.
+8. Phase 05 demo isolation and recovery drills; production readiness decision.
+9. Separate approved integration project for website intake.
 
 Future scope includes configurable workflows/currencies, advanced reporting, optional R2, notification automation, import/export, and website ingestion. Dependencies between milestones remain subject to architecture spike and cost review.

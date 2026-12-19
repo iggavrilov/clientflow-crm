@@ -58,3 +58,10 @@
 - **Migration:** `202612180001_core_auth.sql` was integrity-checked, was the only pending migration in the immediate pre-apply dry run, and applied successfully through the CLI migration runner. Post-apply history matches local and remote; dry run is up to date.
 - **Verification:** seven expected public tables have RLS, ownership composite FKs and AAL2 policies are present, SECURITY DEFINER configuration and effective API grants match design, timestamp/status/audit/archive triggers exist. Auth health is HTTP 200, public signup is disabled, and anonymous `clients` API read returns HTTP 401.
 - **Pending owner actions:** owner account/profile creation, owner UUID/email confirmation, administrator promotion authorization, and TOTP enrollment. None were performed by this session. API tests needing synthetic authenticated identities remain blocked; pgTAP remains blocked because Docker is unavailable. No production deployment or Phase 03 work.
+
+## 2026-12-19 — Phase 02.8 authentication acceptance
+
+- **Owner-confirmed:** Auth account/profile provisioned, admin promotion succeeded, and owner signed in and viewed the CRM workspace. No owner credentials/session were accessed. MFA enrollment/current AAL2 status still requires independent confirmation.
+- **Application:** source gates CRM routes on AAL2 plus admin profile. Dashboard date/greeting were confirmed hardcoded and changed to derive from `Europe/Chisinau` date/hour.
+- **Validation:** typecheck, lint, unit tests (6), production build and UI-only Playwright/axe test pass. The default Cloudflare plugin Playwright startup timed out; UI suite uses Vite without Wrangler and makes no live Auth claims. Authenticated API suite awaits approval for synthetic remote identities and fixtures. pgTAP remains blocked without Docker.
+- **Scope:** no production deployment, no Docker, no remote test accounts/data, and no Phase 03 implementation. Phase 03 requires explicit owner approval.
