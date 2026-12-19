@@ -79,6 +79,7 @@ test("synthetic administrator requires TOTP, preserves AAL2 session, and logs ou
   await page.getByRole("button", { name: "Создать клиента" }).click();
   await expect(page.getByRole("heading", { name: new RegExp(firstName) })).toBeVisible();
   const clientId = new URL(page.url()).pathname.split("/").at(-1)!;
+  await expect(page.locator(".contact-list .status-pill", { hasText: "Основной" })).toBeVisible();
   await expect(page.getByRole("link", { name: syntheticEmail })).toHaveAttribute("href", `mailto:${encodeURIComponent(syntheticEmail)}`);
   await expect(page.getByRole("link", { name: syntheticPhone })).toHaveAttribute("href", `https://wa.me/37360${suffix.slice(-7)}`);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -102,6 +103,16 @@ test("synthetic administrator requires TOTP, preserves AAL2 session, and logs ou
   await page.getByLabel("Статус").selectOption("prospect");
   await expect(page.getByText(firstName)).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.getByLabel("Поиск", { exact: true }).fill("");
+  await page.getByLabel("Статус").selectOption("all");
+  await page.getByRole("button", { name: "Найти" }).click();
+  await expect(page.getByText(/Найдено: \d+/)).toBeVisible();
+  await page.getByRole("button", { name: "Далее" }).click();
+  await expect(page.getByText("Страница 2")).toBeVisible();
+  await page.getByRole("button", { name: "Назад" }).click();
+  await expect(page.getByText("Страница 1")).toBeVisible();
+  await page.getByLabel("Поиск", { exact: true }).fill(firstName);
+  await page.getByRole("button", { name: "Найти" }).click();
 
   await page.getByRole("link", { name: new RegExp(firstName) }).click();
   await page.getByRole("link", { name: /Новый запрос/ }).click();
