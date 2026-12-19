@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { loadEnv } from "vite";
 
@@ -10,6 +10,13 @@ const env = {
   adminEmail: process.env.SUPABASE_TEST_ADMIN_EMAIL ?? localEnv.SUPABASE_TEST_ADMIN_EMAIL,
   adminPassword: process.env.SUPABASE_TEST_ADMIN_PASSWORD ?? localEnv.SUPABASE_TEST_ADMIN_PASSWORD,
   adminTotpSecret: process.env.SUPABASE_TEST_ADMIN_TOTP_SECRET ?? localEnv.SUPABASE_TEST_ADMIN_TOTP_SECRET,
+  adminTotpFactorId: process.env.SUPABASE_TEST_ADMIN_TOTP_FACTOR_ID ?? localEnv.SUPABASE_TEST_ADMIN_TOTP_FACTOR_ID,
+  secondAdminEmail: process.env.SUPABASE_TEST_SECOND_ADMIN_EMAIL ?? localEnv.SUPABASE_TEST_SECOND_ADMIN_EMAIL,
+  secondAdminPassword: process.env.SUPABASE_TEST_SECOND_ADMIN_PASSWORD ?? localEnv.SUPABASE_TEST_SECOND_ADMIN_PASSWORD,
+  secondAdminTotpSecret: process.env.SUPABASE_TEST_SECOND_ADMIN_TOTP_SECRET ?? localEnv.SUPABASE_TEST_SECOND_ADMIN_TOTP_SECRET,
+  secondAdminTotpFactorId: process.env.SUPABASE_TEST_SECOND_ADMIN_TOTP_FACTOR_ID ?? localEnv.SUPABASE_TEST_SECOND_ADMIN_TOTP_FACTOR_ID,
+  secondAdminUserId: process.env.SUPABASE_TEST_SECOND_ADMIN_USER_ID ?? localEnv.SUPABASE_TEST_SECOND_ADMIN_USER_ID,
+  secondAdminClientId: process.env.SUPABASE_TEST_SECOND_ADMIN_CLIENT_ID ?? localEnv.SUPABASE_TEST_SECOND_ADMIN_CLIENT_ID,
   userEmail: process.env.SUPABASE_TEST_NONADMIN_EMAIL ?? localEnv.SUPABASE_TEST_NONADMIN_EMAIL,
   userPassword: process.env.SUPABASE_TEST_NONADMIN_PASSWORD ?? localEnv.SUPABASE_TEST_NONADMIN_PASSWORD,
   userId: process.env.SUPABASE_TEST_NONADMIN_USER_ID ?? localEnv.SUPABASE_TEST_NONADMIN_USER_ID,
@@ -19,6 +26,15 @@ const env = {
 const absent = Object.entries(env).filter(([, value]) => !value).map(([name]) => name);
 const requireEnv = () => {
   if (absent.length) throw new Error(`Security API suite is blocked; configure local synthetic test variables: ${absent.join(", ")}`);
+  const url = new URL(env.url!);
+  expect(url.protocol).toBe("https:");
+  expect(url.hostname).toBe("eoqmuzqqjwxdnhyewaba.supabase.co");
+  expect(env.key!.startsWith("sb_publishable_")).toBe(true);
+  expect(env.adminEmail).toBe("qa-admin@archiveflow.example");
+  expect(env.secondAdminEmail).toBe("qa-admin-b@archiveflow.example");
+  expect(env.secondAdminUserId).toBe("1f294dc3-5db0-4480-8049-92548d8b505f");
+  expect(env.userEmail).toBe("qa-user@archiveflow.example");
+  expect(env.userId).toBe("80ea34ab-6874-4d28-a98c-fc272cc91853");
 };
 
 function decodeBase32(value: string): Buffer {
@@ -53,11 +69,36 @@ const sessionStorage = {
 
 const client = (persistSession = false) => createClient(env.url!, env.key!, {
   auth: { persistSession, storage: persistSession ? sessionStorage : undefined, autoRefreshToken: false, detectSessionInUrl: false },
+  global: {
+    fetch: async (input, init = {}) => {
+      const requestUrl = new URL(typeof input === "string" || input instanceof URL ? input.toString() : input.url);
+      if (requestUrl.origin !== new URL(env.url!).origin) throw new Error("Blocked a request outside the approved Supabase project.");
+      const headers = new Headers(init.headers || (input instanceof Request ? input.headers : undefined));
+      if (headers.get("authorization") === `Bearer ${env.key}`) headers.delete("authorization");
+      return fetch(input, { ...init, headers });
+    },
+  },
 });
 
 let admin: SupabaseClient;
+let secondAdmin: SupabaseClient;
+let nonAdmin: SupabaseClient;
 let adminUserId: string;
+let secondAdminUserId: string;
 let syntheticClientId: string;
+
+async function elevateToAal2(authClient: SupabaseClient, secret: string, factorId: string): Promise<void> {
+  const factors = await authClient.auth.mfa.listFactors();
+  if (factors.error) throw factors.error;
+  const factor = factors.data.totp.find((item) => item.id === factorId && item.status === "verified");
+  if (!factor) throw new Error("Configured synthetic administrator TOTP factor is not verified");
+  const challenge = await authClient.auth.mfa.challenge({ factorId });
+  if (challenge.error) throw challenge.error;
+  const verified = await authClient.auth.mfa.verify({ factorId, challengeId: challenge.data.id, code: currentTotp(secret) });
+  if (verified.error) throw verified.error;
+  const aal2 = await authClient.auth.mfa.getAuthenticatorAssuranceLevel();
+  expect(aal2.data.currentLevel).toBe("aal2");
+}
 
 describe("ArchiveFlow Supabase security API", () => {
   beforeAll(async () => {
@@ -66,7 +107,7 @@ describe("ArchiveFlow Supabase security API", () => {
     const anonymousRead = await anonymous.from("clients").select("id").limit(1);
     expect(anonymousRead.error, "anonymous Data API read must be denied").not.toBeNull();
 
-    const nonAdmin = client();
+    nonAdmin = client();
     const userLogin = await nonAdmin.auth.signInWithPassword({ email: env.userEmail!, password: env.userPassword! });
     if (userLogin.error) throw userLogin.error;
     const userRead = await nonAdmin.from("clients").select("id").limit(1);
@@ -85,24 +126,57 @@ describe("ArchiveFlow Supabase security API", () => {
 
     const factors = await admin.auth.mfa.listFactors();
     if (factors.error) throw factors.error;
-    const factor = factors.data.totp.find((item) => item.status === "verified");
-    if (!factor) throw new Error("Synthetic administrator must have a verified TOTP factor");
-    const challenge = await admin.auth.mfa.challenge({ factorId: factor.id });
-    if (challenge.error) throw challenge.error;
-    const verified = await admin.auth.mfa.verify({ factorId: factor.id, challengeId: challenge.data.id, code: currentTotp(env.adminTotpSecret!) });
-    if (verified.error) throw verified.error;
-    const aal2 = await admin.auth.mfa.getAuthenticatorAssuranceLevel();
-    expect(aal2.data.currentLevel).toBe("aal2");
+    expect(factors.data.totp.some((item) => item.status === "verified")).toBe(true);
+    await elevateToAal2(admin, env.adminTotpSecret!, env.adminTotpFactorId!);
     const persistedSession = await client(true).auth.getSession();
     expect(persistedSession.data.session?.user.id, "AAL2 session survives Auth client recreation").toBe(adminUserId);
     const allowedAtAal2 = await admin.from("clients").select("id").limit(1);
     expect(allowedAtAal2.error).toBeNull();
+
+    secondAdmin = client();
+    const secondAdminLogin = await secondAdmin.auth.signInWithPassword({ email: env.secondAdminEmail!, password: env.secondAdminPassword! });
+    if (secondAdminLogin.error) throw secondAdminLogin.error;
+    secondAdminUserId = secondAdminLogin.data.user.id;
+    expect(secondAdminUserId).toBe(env.secondAdminUserId);
+    const secondAdminAal1 = await secondAdmin.auth.mfa.getAuthenticatorAssuranceLevel();
+    expect(secondAdminAal1.data.currentLevel).toBe("aal1");
+    const secondAdminDenied = await secondAdmin.from("clients").select("id").limit(1);
+    expect(secondAdminDenied.error ? true : secondAdminDenied.data.length === 0).toBe(true);
+    await elevateToAal2(secondAdmin, env.secondAdminTotpSecret!, env.secondAdminTotpFactorId!);
+    const secondAdminAllowed = await secondAdmin.from("clients").select("id").limit(1);
+    expect(secondAdminAllowed.error).toBeNull();
   }, 30_000);
 
   it("enforces ownership, generates audit/history, and permits archive without delete", async () => {
     const otherOwnerRead = await admin.from("clients").select("id").eq("owner_id", env.userId!);
     expect(otherOwnerRead.error).toBeNull();
     expect(otherOwnerRead.data).toHaveLength(0);
+
+    const otherAdminRead = await admin.from("clients").select("id").eq("id", env.secondAdminClientId!);
+    expect(otherAdminRead.error).toBeNull();
+    expect(otherAdminRead.data).toHaveLength(0);
+
+    const reverseAdminRead = await secondAdmin.from("clients").select("id").eq("id", env.foreignClientId!);
+    expect(reverseAdminRead.error).toBeNull();
+    expect(reverseAdminRead.data).toHaveLength(0);
+
+    const crossOwnerInsert = await admin.from("clients").insert({ owner_id: secondAdminUserId, first_name: "SYNTHETIC_DENIED_OWNER" });
+    expect(crossOwnerInsert.error, "an administrator cannot insert rows for another owner").not.toBeNull();
+
+    const crossOwnerUpdate = await admin.from("clients").update({ city: "SYNTHETIC_TAMPERED" }).eq("id", env.secondAdminClientId!).select("id");
+    expect(crossOwnerUpdate.error).toBeNull();
+    expect(crossOwnerUpdate.data).toHaveLength(0);
+
+    const crossOwnerDelete = await admin.from("clients").delete().eq("id", env.secondAdminClientId!);
+    expect(crossOwnerDelete.error, "client deletes are denied through the Data API").not.toBeNull();
+
+    const reverseCrossOwnerInsert = await secondAdmin.from("clients").insert({ owner_id: adminUserId, first_name: "SYNTHETIC_DENIED_OWNER" });
+    expect(reverseCrossOwnerInsert.error).not.toBeNull();
+    const reverseCrossOwnerUpdate = await secondAdmin.from("clients").update({ city: "SYNTHETIC_TAMPERED" }).eq("id", env.foreignClientId!).select("id");
+    expect(reverseCrossOwnerUpdate.error).toBeNull();
+    expect(reverseCrossOwnerUpdate.data).toHaveLength(0);
+    const reverseCrossOwnerDelete = await secondAdmin.from("clients").delete().eq("id", env.foreignClientId!);
+    expect(reverseCrossOwnerDelete.error).not.toBeNull();
 
     const crossOwnerContact = await admin.from("client_contacts").insert({
       owner_id: adminUserId,
@@ -115,14 +189,53 @@ describe("ArchiveFlow Supabase security API", () => {
 
     const profileWrite = await admin.from("profiles").update({ is_admin: true }).eq("id", adminUserId);
     expect(profileWrite.error, "self-promotion must be denied").not.toBeNull();
+    const nonAdminPromotion = await nonAdmin.from("profiles").update({ is_admin: true }).eq("id", env.userId!).select("id");
+    expect(nonAdminPromotion.error, "a non-admin cannot promote their own profile").not.toBeNull();
+    const nonAdminRoleAfter = await nonAdmin.from("profiles").select("is_admin").eq("id", env.userId!).single();
+    expect(nonAdminRoleAfter.error).toBeNull();
+    expect(nonAdminRoleAfter.data.is_admin).toBe(false);
 
     const inserted = await admin.from("clients").insert({ owner_id: adminUserId, first_name: "Synthetic Security Test", status: "prospect" }).select("id,updated_at").single();
     if (inserted.error) throw inserted.error;
     syntheticClientId = inserted.data.id;
+    const adminIsolationRead = await secondAdmin.from("clients").select("id").eq("id", syntheticClientId);
+    expect(adminIsolationRead.error).toBeNull();
+    expect(adminIsolationRead.data).toHaveLength(0);
+    const adminIsolationUpdate = await secondAdmin.from("clients").update({ city: "SYNTHETIC_TAMPERED" }).eq("id", syntheticClientId).select("id");
+    expect(adminIsolationUpdate.error).toBeNull();
+    expect(adminIsolationUpdate.data).toHaveLength(0);
+    const adminIsolationDelete = await secondAdmin.from("clients").delete().eq("id", syntheticClientId);
+    expect(adminIsolationDelete.error).not.toBeNull();
+
     const audit = await admin.from("audit_events").select("id,metadata").eq("target_id", syntheticClientId).eq("action", "insert");
     expect(audit.error).toBeNull();
     expect(audit.data.length).toBeGreaterThan(0);
     expect(JSON.stringify(audit.data)).not.toContain("Synthetic Security Test");
+
+    const contact = await admin.from("client_contacts").insert({
+      owner_id: adminUserId,
+      client_id: syntheticClientId,
+      kind: "email",
+      value: "synthetic-contact@example.invalid",
+      normalized_value: "synthetic-contact@example.invalid",
+      label: "SYNTHETIC_SECURITY_CONTACT",
+      is_primary: true,
+    }).select("id").single();
+    if (contact.error) throw contact.error;
+    const contactAudit = await admin.from("audit_events").select("id,metadata").eq("target_id", contact.data.id).eq("action", "insert");
+    expect(contactAudit.error).toBeNull();
+    expect(contactAudit.data.length).toBeGreaterThan(0);
+    expect(JSON.stringify(contactAudit.data)).not.toContain("synthetic-contact@example.invalid");
+
+    const activity = await admin.from("activities").insert({
+      owner_id: adminUserId,
+      entity_type: "client",
+      entity_id: syntheticClientId,
+      event_type: "security_test",
+      summary: "SYNTHETIC_SECURITY_ACTIVITY",
+      metadata: { test_case: "phase_02_8" },
+    }).select("id").single();
+    if (activity.error) throw activity.error;
 
     const forgedAudit = await admin.from("audit_events").insert({ owner_id: adminUserId, actor_id: adminUserId, action: "fake", target_type: "client" });
     expect(forgedAudit.error, "audit inserts must be trigger-only").not.toBeNull();
@@ -143,6 +256,11 @@ describe("ArchiveFlow Supabase security API", () => {
     const history = await admin.from("lead_status_history").select("new_status").eq("lead_id", lead.data.id).order("changed_at");
     expect(history.data?.map((item) => item.new_status)).toEqual(["new_inquiry", "contacted"]);
 
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const updatedClient = await admin.from("clients").update({ city: "Synthetic City" }).eq("id", syntheticClientId).select("updated_at").single();
+    if (updatedClient.error) throw updatedClient.error;
+    expect(new Date(updatedClient.data.updated_at).getTime()).toBeGreaterThan(new Date(inserted.data.updated_at).getTime());
+
     const archivedAt = new Date().toISOString();
     const archived = await admin.from("clients").update({ status: "archived", archived_at: archivedAt }).eq("id", syntheticClientId).select("id").single();
     expect(archived.error).toBeNull();
@@ -153,5 +271,9 @@ describe("ArchiveFlow Supabase security API", () => {
     expect(signedOut.error).toBeNull();
     const afterLogout = await client(true).auth.getSession();
     expect(afterLogout.data.session, "logout clears the persisted session").toBeNull();
+  });
+
+  afterAll(async () => {
+    await Promise.all([admin?.auth.signOut(), secondAdmin?.auth.signOut(), nonAdmin?.auth.signOut()]);
   });
 });

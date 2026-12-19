@@ -65,3 +65,12 @@
 - **Application:** source gates CRM routes on AAL2 plus admin profile. Dashboard date/greeting were confirmed hardcoded and changed to derive from `Europe/Chisinau` date/hour.
 - **Validation:** typecheck, lint, unit tests (6), production build and UI-only Playwright/axe test pass. The default Cloudflare plugin Playwright startup timed out; UI suite uses Vite without Wrangler and makes no live Auth claims. Authenticated API suite awaits approval for synthetic remote identities and fixtures. pgTAP remains blocked without Docker.
 - **Scope:** no production deployment, no Docker, no remote test accounts/data, and no Phase 03 implementation. Phase 03 requires explicit owner approval.
+
+## 2026-12-19 — Phase 02.8 synthetic security acceptance
+
+- **Authorization:** owner approved promotion of only synthetic `qa-admin-b`, TOTP setup for both synthetic administrators, and synthetic API fixtures in `archiveflow-dev`. SQL verified the profile UUID/email match and changed only the approved synthetic `is_admin` flag. Both synthetic admins reached AAL2 through verified TOTP challenges; their test sessions were revoked.
+- **API behavior:** live PostgREST suite passed for anonymous/non-admin/AAL1 denial, AAL2 admin access, independent admin isolation, cross-owner CRUD/FK denial, no self-promotion, generated/protected audit, automatic lead history/timestamps, and archive/delete restrictions. No grants or policies were changed.
+- **Browser behavior:** live Playwright auth/MFA/session/logout/protected-route test passed, and axe returned zero violations after fixing contrast and the search control's accessible name.
+- **Data handling:** all test rows are synthetic and retained; their UUID inventory is in `TEST_STRATEGY.md`. Client delete is guarded and audit/history are append-only, so no cleanup bypass was used. Local test credentials/MFA seeds remain only in ignored configuration.
+- **Limitations:** pgTAP not run because Docker is unavailable. Owner account AAL2 and password recovery email delivery remain unverified. The production build succeeds with a large-bundle warning.
+- **Phase 03:** security acceptance supports readiness review but does not authorize implementation. Phase 03 remains not started pending explicit owner approval.

@@ -9,6 +9,7 @@ if (!process.env.PLAYWRIGHT_BROWSERS_PATH && existsSync(localBrowserCache)) {
 
 export default defineConfig({
   testDir: "./e2e",
+  testMatch: "**/login.spec.ts",
   use: { baseURL: "http://127.0.0.1:5174", ...devices["Desktop Chrome"] },
   webServer: {
     command: "node node_modules/vite/bin/vite.js --config vite.ui-test.config.ts --host 127.0.0.1 --port 5174 --strictPort",
