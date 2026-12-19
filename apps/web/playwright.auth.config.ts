@@ -22,15 +22,5 @@ if (!process.env.PLAYWRIGHT_BROWSERS_PATH && existsSync(localBrowserCache)) {
 export default defineConfig({
   testDir: "./e2e",
   testMatch: "**/security-auth.spec.ts",
-  use: { baseURL: "http://127.0.0.1:5175", ...devices["Desktop Chrome"] },
-  webServer: {
-    command: "node node_modules/vite/bin/vite.js --config vite.auth-test.config.ts --host 127.0.0.1 --port 5175 --strictPort",
-    url: "http://127.0.0.1:5175",
-    reuseExistingServer: !process.env.CI,
-    timeout: 30_000,
-    env: {
-      VITE_SUPABASE_URL: env.SUPABASE_TEST_URL!,
-      VITE_SUPABASE_PUBLISHABLE_KEY: env.SUPABASE_TEST_PUBLISHABLE_KEY!,
-    },
-  },
+  use: { baseURL: "http://127.0.0.1:5175", actionTimeout: 10_000, navigationTimeout: 10_000, ...devices["Desktop Chrome"] },
 });

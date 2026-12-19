@@ -31,3 +31,7 @@ Implement owner-scoped, AAL2-protected client and incoming-request workflows in 
 ## Phase 03 database draft
 
 `apps/web/supabase/migrations/202612190001_phase03_clients_inquiries.sql` is prepared locally. It is additive, transactional when applied through the Supabase migration runner, and has **not** been applied to `archiveflow-dev`. The new UI features requiring its columns/RPCs are therefore not ready for remote acceptance until the owner separately approves and applies this migration.
+
+### Phase 03.1 status update (2026-12-19)
+
+The owner subsequently approved this single migration for `archiveflow-dev`; it has been applied and its catalog state and synthetic PostgREST security/workflow checks passed. The migration history is up to date. The preceding “prepared locally” statement records the earlier Phase 03 implementation state and is superseded for current status by this acceptance note. Authenticated browser lifecycle/accessibility/responsive acceptance remains blocked by browser-side Auth health/configuration. pgTAP, owner-specific MFA/recovery, and production readiness remain outstanding. See `TEST_STRATEGY.md` for evidence and retained synthetic fixtures.

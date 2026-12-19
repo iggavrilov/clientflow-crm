@@ -4,7 +4,7 @@ Local foundation for a private archival research CRM and an isolated synthetic-d
 
 ## Status
 
-Phase 03 client and incoming-request workflows are implemented in the local application. Phase 02.8 synthetic security acceptance is accepted for development only; production readiness is not approved. The Phase 03 additive migration is a local draft and has not been applied to `archiveflow-dev`, so these data-backed routes require the migration before they can operate against the remote schema. See [requirements](docs/REQUIREMENTS.md), [database design](docs/DATABASE_DESIGN.md), [security](docs/SECURITY.md), and [roadmap](docs/ROADMAP.md).
+Phase 03 client and incoming-request workflows are implemented locally and the additive migration has been applied to the development project `archiveflow-dev`. Synthetic PostgREST and authenticated browser acceptance passed, including accessibility and responsive checks at the requested viewport widths. Production readiness is not approved. See [requirements](docs/REQUIREMENTS.md), [database design](docs/DATABASE_DESIGN.md), [security](docs/SECURITY.md), and [roadmap](docs/ROADMAP.md).
 
 ## Local prerequisites
 

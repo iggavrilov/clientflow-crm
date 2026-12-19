@@ -106,6 +106,8 @@ describe("ArchiveFlow Supabase security API", () => {
     const anonymous = client();
     const anonymousRead = await anonymous.from("clients").select("id").limit(1);
     expect(anonymousRead.error, "anonymous Data API read must be denied").not.toBeNull();
+    const anonymousRpc = await anonymous.rpc("create_client_with_contacts", { p_client: { first_name: "SYNTHETIC_ANON_DENIED" }, p_contacts: [] });
+    expect(anonymousRpc.error, "anonymous RPC execution must be denied").not.toBeNull();
 
     nonAdmin = client();
     const userLogin = await nonAdmin.auth.signInWithPassword({ email: env.userEmail!, password: env.userPassword! });
@@ -114,6 +116,8 @@ describe("ArchiveFlow Supabase security API", () => {
     expect(userRead.error ? true : userRead.data.length === 0, "authenticated non-admin read must be denied").toBe(true);
     const userWrite = await nonAdmin.from("clients").insert({ owner_id: userLogin.data.user.id, first_name: "Synthetic denied" });
     expect(userWrite.error, "authenticated non-admin write must be denied").not.toBeNull();
+    const userRpc = await nonAdmin.rpc("create_client_with_contacts", { p_client: { first_name: "SYNTHETIC_NONADMIN_DENIED" }, p_contacts: [] });
+    expect(userRpc.error, "non-admin RPC write must be denied").not.toBeNull();
 
     admin = client(true);
     const adminLogin = await admin.auth.signInWithPassword({ email: env.adminEmail!, password: env.adminPassword! });
@@ -123,6 +127,8 @@ describe("ArchiveFlow Supabase security API", () => {
     expect(aal1.data.currentLevel).toBe("aal1");
     const deniedAtAal1 = await admin.from("clients").select("id").limit(1);
     expect(deniedAtAal1.error ? true : deniedAtAal1.data.length === 0, "administrator without MFA must be denied").toBe(true);
+    const rpcDeniedAtAal1 = await admin.rpc("create_client_with_contacts", { p_client: { first_name: "SYNTHETIC_AAL1_DENIED" }, p_contacts: [] });
+    expect(rpcDeniedAtAal1.error, "administrator RPC writes require AAL2").not.toBeNull();
 
     const factors = await admin.auth.mfa.listFactors();
     if (factors.error) throw factors.error;
@@ -274,9 +280,28 @@ describe("ArchiveFlow Supabase security API", () => {
     expect(phase03ClientRow.data.client_reference).toMatch(/^CL-\d{6,}$/);
     const normalizedContact = await admin.from("client_contacts").select("id,normalized_value").eq("client_id", phase03Client.data).single();
     expect(normalizedContact.data?.normalized_value).toBe(duplicateEmail);
-    const contactAudit = await admin.from("audit_events").select("metadata").eq("target_id", normalizedContact.data!.id).eq("action", "insert");
-    expect(contactAudit.error).toBeNull();
-    expect(JSON.stringify(contactAudit.data)).not.toContain(duplicateEmail);
+    const phase03ContactAudit = await admin.from("audit_events").select("metadata").eq("target_id", normalizedContact.data!.id).eq("action", "insert");
+    expect(phase03ContactAudit.error).toBeNull();
+    expect(JSON.stringify(phase03ContactAudit.data)).not.toContain(duplicateEmail);
+
+    const atomicFailureName = `SYNTHETIC_PHASE03_ATOMIC_ROLLBACK_${suffix}`;
+    const failedAtomicRequest = await admin.rpc("create_incoming_request", {
+      p_client_id: null,
+      p_new_client: { first_name: atomicFailureName, last_name: "FIXTURE" },
+      p_contacts: [
+        { kind: "email", value: `duplicate.${suffix}@example.invalid`, is_primary: true },
+        { kind: "email", value: ` DUPLICATE.${suffix}@EXAMPLE.INVALID `, is_primary: false },
+      ],
+      p_source: "synthetic rollback test",
+      p_inquiry: `SYNTHETIC_PHASE03_ROLLBACK_REQUEST_${suffix}`,
+      p_initial_assessment: null,
+      p_internal_notes: null,
+      p_next_follow_up_at: null,
+    });
+    expect(failedAtomicRequest.error, "duplicate contact failure aborts request creation").not.toBeNull();
+    const rolledBackClient = await admin.from("clients").select("id").eq("first_name", atomicFailureName);
+    expect(rolledBackClient.error).toBeNull();
+    expect(rolledBackClient.data).toHaveLength(0);
 
     const secondDuplicateClient = await admin.rpc("create_client_with_contacts", {
       p_client: { first_name: `SYNTHETIC_PHASE03_DUPLICATE_${suffix}` },
@@ -300,6 +325,11 @@ describe("ArchiveFlow Supabase security API", () => {
     if (phase03Request.error) throw phase03Request.error;
     const phase03Lead = phase03Request.data[0];
     expect(phase03Lead.client_id).toBe(phase03Client.data);
+    const crossOwnerRequest = await admin.rpc("create_incoming_request", {
+      p_client_id: env.secondAdminClientId!, p_new_client: null, p_contacts: [], p_source: "synthetic cross-owner denial",
+      p_inquiry: `SYNTHETIC_PHASE03_CROSS_OWNER_${suffix}`, p_initial_assessment: null, p_internal_notes: null, p_next_follow_up_at: null,
+    });
+    expect(crossOwnerRequest.error, "request RPC rejects another administrator's client").not.toBeNull();
     const phase03HistoryBefore = await admin.from("lead_status_history").select("id").eq("lead_id", phase03Lead.lead_id);
     expect(phase03HistoryBefore.data).toHaveLength(1);
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -314,6 +344,8 @@ describe("ArchiveFlow Supabase security API", () => {
     expect(convertedClient.data?.status).toBe("active");
     expect(convertedLead.data?.status).toBe("converted");
     expect(convertedLead.data?.converted_at).toBeTruthy();
+    const duplicateConversion = await admin.rpc("convert_incoming_request", { p_lead_id: phase03Lead.lead_id });
+    expect(duplicateConversion.error, "a converted request cannot be converted twice").not.toBeNull();
 
     const archivedAt = new Date().toISOString();
     const archived = await admin.from("clients").update({ status: "archived", archived_at: archivedAt }).eq("id", syntheticClientId).select("id").single();

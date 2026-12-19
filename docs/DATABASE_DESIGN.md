@@ -143,3 +143,53 @@ The migration has not been applied remotely. Before applying it, inspect the tar
 - The dashboard shows only metrics supported by the implemented client/request tables; order/payment metrics remain explicitly unavailable.
 - The additive migration `202612190001_phase03_clients_inquiries.sql` is local and unapplied. It must be approved and applied separately before the app can use its added fields/RPCs against `archiveflow-dev`; remote migration application is never automatic.
 - Phase 03 does not connect the public website, alter Formspree, expand table grants, create Orders/documents/payments, or claim production readiness.
+
+## Phase 03.1 migration and verification (2026-12-19)
+
+The owner approved and the CLI migration runner applied only `202612190001_phase03_clients_inquiries.sql` to `archiveflow-dev` (`eoqmuzqqjwxdnhyewaba`). Preflight found exactly one pending migration and no conflicts. The additive migration was reviewed as atomic; no destructive table/policy/grant changes were present. Post-apply local/remote history matches and the remote dry run is up to date. The seven existing public tables retain RLS and the existing ownership/AAL2/audit controls. The three Phase 03 RPCs are `SECURITY INVOKER`, have fixed empty search paths, are owned by `postgres`, and are executable by `authenticated` only; their internal checks require administrator/AAL2 and validate client ownership. The primary-contact maintenance trigger function is `SECURITY DEFINER`, owned by `postgres`, has an empty search path, and cannot be invoked by API roles directly. Synthetic administrator roles were unchanged.
+
+To independently verify the post-apply state in SQL Editor (read-only):
+
+```sql
+-- Applied migration history; expect 202612180001 and 202612190001.
+select version, name
+from supabase_migrations.schema_migrations
+where version in ('202612180001', '202612190001')
+order by version;
+
+-- Every expected table is present and RLS-enabled; expect seven true rows.
+select c.relname as table_name, c.relrowsecurity as rls_enabled
+from pg_class c join pg_namespace n on n.oid=c.relnamespace
+where n.nspname='public' and c.relkind='r'
+  and c.relname in ('profiles','clients','client_contacts','leads','lead_status_history','activities','audit_events')
+order by c.relname;
+
+-- Phase 03 columns.
+select table_name, column_name, data_type
+from information_schema.columns
+where table_schema='public' and (
+  (table_name='clients' and column_name in ('client_reference','first_name_latin','preferred_channel','search_vector')) or
+  (table_name='client_contacts' and column_name='updated_at') or
+  (table_name='leads' and column_name in ('initial_assessment','internal_notes','next_follow_up_at','converted_at'))
+)
+order by table_name, column_name;
+
+-- Migration functions, owners and security mode.
+select p.proname, pg_get_userbyid(p.proowner) as owner,
+       p.prosecdef as security_definer, p.proconfig as function_settings,
+       has_function_privilege('anon', p.oid, 'EXECUTE') as anon_execute,
+       has_function_privilege('authenticated', p.oid, 'EXECUTE') as authenticated_execute
+from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+where n.nspname='public'
+  and p.proname in ('create_client_with_contacts','create_incoming_request','convert_incoming_request','normalize_client_contact','keep_one_primary_client_contact')
+order by p.proname;
+
+-- Phase 03 and inherited security triggers.
+select event_object_table, trigger_name, event_manipulation, action_timing
+from information_schema.triggers
+where trigger_schema='public'
+  and event_object_table in ('clients','client_contacts','leads','audit_events','lead_status_history')
+order by event_object_table, trigger_name;
+```
+
+Expected RPC rows: `security_definer=false`, owner `postgres`, `anon_execute=false`, and `authenticated_execute=true`. The primary-contact trigger function has `security_definer=true`, owner `postgres`, and both API execute values false. Compare full policy/FK/grant inventories with the earlier verification queries in this document. The successful synthetic API suite provides behavioral checks, but pgTAP remains unrun because Docker is unavailable. No service-role key or real customer data was used.

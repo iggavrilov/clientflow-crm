@@ -92,3 +92,66 @@ Manual UI acceptance after migration approval: sign into `archiveflow-dev` using
 Phase 02.8 pgTAP, owner MFA state, password recovery delivery and production security acceptance remain outstanding. Phase 03 is not production-ready.
 
 The database suite now includes seven additional Phase 03 assertions for generated client references, client/contact atomic creation and normalization, atomic request creation, automatic history, guarded conversion, and client activation. The plan count is 34. These assertions are **NOT RUN** because Docker/local Supabase is unavailable and the new migration is not approved/applied remotely.
+
+## Phase 03.1 migration and acceptance results (2026-12-19)
+
+- **PASS:** remote preflight verified `archiveflow-dev` (`eoqmuzqqjwxdnhyewaba`), local link, existing migration history, no conflicting Phase 03 objects, and exactly one pending migration: `202612190001_phase03_clients_inquiries.sql`. The complete SQL, grants, RLS impact, RPC ownership checks, function execution ACLs, trigger search paths, backfill conditions, and additive/transactional behavior were reviewed. SHA-256: `45D069B78B79DB99B58CD9C7AF0403CC7E55A0E57573AF63559B26CE291DF509`.
+- **PASS:** migration applied only to the approved project using Supabase CLI `3.7.0` and the remote migration runner. Local/remote history now matches; a second dry run reports no pending migration. Post-apply catalog checks found the expected tables/RLS, foreign keys, AAL2 gates, functions/privileges, triggers/indexes, zero generated-reference mismatches, and unchanged synthetic roles.
+- **PASS:** `npm run typecheck`, `npm run lint`, `npm test` (3 files, 10 tests), `npm run build`, and `npm run test:e2e` (1 backend-disabled login/accessibility test). Build completed with route-separated framework and Supabase chunks; no Vite size warning was emitted. Wrangler output was redirected to ignored project-local `.wrangler-state`; generated `.dev.vars` was confirmed ignored and untracked, and only variable names were inspected.
+- **PASS:** `npm run test:security-api` (1 file, 1 test) against `archiveflow-dev` with approved synthetic accounts. It covers anonymous/non-admin/AAL1 denial, two independent AAL2 admins, cross-owner row and foreign-key isolation, profile self-promotion denial, trigger-generated audits, audit tampering denial, normalized contacts, duplicate candidates without merge, atomic failed request rollback, automatic timestamps/status history, request conversion and duplicate conversion denial, client archival and permanent-delete denial. One separate attempt timed out during transient remote latency; the complete rerun passed with a latency-appropriate timeout.
+- **PASS:** `npm run test:e2e:security` completed against `archiveflow-dev` after granting the test process outbound network access. It verified synthetic administrator sign-in, TOTP challenge/AAL2 workspace authorization, live numeric dashboard client/request counts and recent request rows, client create/edit/archive/restore/search/filter, contacts and safe communication links, request creation for existing and new clients, duplicate review, status history and conversion, session persistence, logout, protected routes, axe scans on dashboard/client/request list/detail/create forms, and no horizontal overflow at 360/390/768/1024/1440 px. Responsive CSS and dashboard metric contrast were adjusted after automated findings. A test setup correction ensures local storage is cleared only once before login, not on subsequent page navigations. Earlier failed/incomplete runs are not counted as passes.
+- **BLOCKED / NOT RUN:** pgTAP (34 assertions) requires the local Supabase/Docker stack. Docker was not installed. Owner MFA state, recovery delivery, production acceptance, and behavioral TRUNCATE assertion remain outstanding.
+
+Remote acceptance created only synthetic records. The read-only inventory after the tests found the following Phase 03 synthetic clients; API/UI tests can leave multiple retained rows after interrupted attempts. Do not delete them through privileged cleanup: use archive/restore only and retain append-only audit/history evidence.
+
+| Client UUID | Reference | Observed status | Notes |
+|---|---|---|---|
+| `ae5e92bd-3417-47d7-9b41-b323329725f5` | `CL-000009` | active | synthetic API request/conversion fixture |
+| `7861e545-6c65-4bcc-88dc-2609ca0e5e66` | `CL-000011` | prospect | synthetic duplicate review/API fixture |
+| `d1966dc9-293a-41e2-b3c3-98ef3ae7c4ee` | `CL-000012` | prospect | retained interrupted browser attempt |
+| `094ed9b5-f800-4c15-ab31-91debd34ef04` | `CL-000013` | prospect | retained browser attempt |
+| `f467b2aa-fe5c-49f7-9d34-013100d98b8a` | `CL-000014` | prospect | retained browser attempt |
+| `8671d20a-eca5-457f-9ca2-8e4d2d336321` | `CL-000015` | prospect | retained browser attempt |
+| `d7d6bf30-fe62-4606-8260-e0933ead890c` | `CL-000022` | active | synthetic API request/conversion fixture |
+| `ce7c762d-944a-4938-93f8-01586e4c6e0c` | `CL-000024` | prospect | synthetic API duplicate review fixture |
+| `f55eebd9-b1bc-44f1-8f84-f130079728df` | `CL-000025` | prospect | retained browser attempt; 2 contacts |
+| `3c82e297-d1d4-4f1e-ac09-7df8dc715301` | `CL-000026` | active | browser existing-client request conversion; 2 contacts |
+| `b3841847-fd47-4b5f-9f21-2970b57ee865` | `CL-000027` | active | browser new-client request conversion |
+| `b919ca3d-ff8f-4274-a128-29c8d7618206` | `CL-000028` | active | browser existing-client request conversion; 2 contacts |
+| `f34dcffa-328f-4f7f-8dfd-a5b99a74bb1b` | `CL-000029` | active | browser new-client request conversion |
+| `60c531da-beb2-4864-bc57-2e99cb5e557b` | `CL-000030` | active | browser existing-client request conversion; 2 contacts |
+| `8c59c345-4e79-49c5-ad32-dce9ef28c172` | `CL-000031` | active | browser new-client request conversion |
+| `cdf75cf2-fb61-4ee6-a1ad-fd7dbe73900e` | `CL-000032` | active | browser existing-client request conversion; 2 contacts |
+| `6da93807-0894-46b8-a31b-fe65eb9460e6` | `CL-000033` | active | browser new-client request conversion |
+| `aa0812b6-cb44-4599-ae08-a5cb8d088d16` | `CL-000034` | active | browser existing-client request conversion; 2 contacts |
+| `adcea0c0-4776-4d26-84cf-388811710390` | `CL-000035` | active | browser new-client request conversion |
+| `254f127b-1e57-467a-a579-a99e0ec0e543` | `CL-000036` | active | browser existing-client request conversion; 2 contacts |
+| `48e3f386-76fe-42c1-8316-e3d3a0d734e9` | `CL-000037` | active | browser new-client request conversion |
+| `eb1d5d75-c2f9-40bb-b611-faa87e516658` | `CL-000038` | active | browser existing-client request conversion; 2 contacts |
+| `bd8c39b8-859e-4a63-b16c-c20cbf64af8d` | `CL-000039` | active | browser new-client request conversion |
+| `157ca4ac-b278-4d2b-a21e-1c5aa09ce4de` | `CL-000040` | active | browser existing-client request conversion; 2 contacts |
+| `ebc29a8a-749e-46fa-b25e-d20ac83917aa` | `CL-000041` | active | browser new-client request conversion |
+| `3813face-3e5b-4bfd-824a-41fb6c7b64e6` | `CL-000042` | active | browser existing-client request conversion; 2 contacts |
+| `c6cd698d-4721-47d4-b0bc-e5a75a09747f` | `CL-000043` | active | browser new-client request conversion |
+| `7f61bc50-70de-486f-89ac-ea2fbf66d9f8` | `CL-000044` | active | browser existing-client request conversion; 2 contacts |
+| `f6d1a2d3-a872-48a6-a0ce-a454395ff4d2` | `CL-000045` | active | browser new-client request conversion |
+| `5fa5cb18-cabf-44bc-98ba-f32512ba35ae` | `CL-000046` | active | browser existing-client request conversion; 2 contacts |
+| `b001de8f-4017-46e3-9d06-fc4dd09e4de5` | `CL-000047` | active | browser new-client request conversion |
+| `cbc2d0fc-de86-4248-831d-cc9b6252f2e5` | `CL-000048` | active | browser existing-client request conversion; 2 contacts |
+| `2899b675-e180-4ae1-ba88-4fdfe2dd529f` | `CL-000049` | active | browser new-client request conversion |
+| `b6fdd963-0279-4685-8bcc-7c461dac4607` | `CL-000050` | active | browser existing-client request conversion; 2 contacts |
+| `b3da4d67-c789-45d6-8ee8-4a58f49f5675` | `CL-000051` | active | retained UI acceptance fixture; 2 contacts |
+| `dd28571c-9b6f-453c-bde3-17c562b2696c` | `CL-000052` | active | retained UI acceptance fixture; 2 contacts |
+| `5ffb3599-73c0-4f4e-9f33-6c28aa98d657` | `CL-000053` | active | retained UI acceptance fixture; 2 contacts |
+| `132a14b0-8f78-4dd8-9261-a06345a260c7` | `CL-000054` | active | retained UI acceptance fixture; 2 contacts |
+| `f289ece3-5afb-4c0c-9998-cc9918962558` | `CL-000055` | active | browser new-client request conversion |
+| `591bde95-b134-4c5e-b7da-4907935881ff` | `CL-000056` | active | browser existing-client request conversion; 2 contacts |
+| `05020b8b-235e-46be-b85d-40d07b5cc3bd` | `CL-000057` | active | browser new-client request conversion |
+| `cd528b49-9220-4d8d-b112-f900a31c086d` | `CL-000060` | active | browser existing-client request conversion; 2 contacts |
+| `c77d8f41-1a72-49f0-8b9c-a3e3f1039d1b` | `CL-000061` | active | browser new-client request conversion |
+
+No emails, phone numbers, passwords, tokens, or MFA seeds are included here. Synthetic account credentials remain only in ignored local configuration. Do not use the personal administrator account for destructive tests.
+
+### Manual acceptance still required
+
+For owner spot-check, run the app from `apps/web` at `http://127.0.0.1:5173` with local project configuration and a synthetic AAL2 admin. Review the retained synthetic records listed above, test a fresh synthetic client/request if desired, confirm the archive/restore and responsive header behavior, and do not use real customer data. Do not proceed to Phase 04 until separately approved.
