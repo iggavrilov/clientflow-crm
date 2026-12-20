@@ -65,3 +65,8 @@ The approved Phase 04 migration is live in `archiveflow-dev`; post-migration cat
 - The complete synthetic API security suite passed (2 files/2 tests). Authenticated Playwright, accessibility, session, keyboard, TOTP, and requested viewport checks passed. Typecheck, lint, unit tests (4 files/12 tests), production build, and backend-disabled Playwright passed. The build logged a non-fatal Wrangler AppData `EPERM` warning.
 - Requested service references (`N.0`, `N.1`, `N.2`) are verified by the passing API suite. pgTAP remains blocked by unavailable/prohibited Docker. Owner-specific MFA/recovery and production acceptance remain open; Phase 05 is not approved or started.
 - pgTAP is blocked by unavailable/prohibited Docker. Owner-specific MFA/recovery and production acceptance remain open. Phase 05 remains gated.
+# Phase 05 — local financial management (2026-12-20)
+
+- Implemented the client workspace Finance tab, exact currency-separated calculations, service fees/conditions, planned government fees, expense records, receipts/refunds, allocations, corrections, conversion snapshots, financial history, client statement printing/CSV, and owner-scoped dashboard metrics locally.
+- Prepared additive migration `202612200003_phase05_financial_management.sql`. It is not applied to archiveflow-dev. The migration-dependent API/browser checks and pgTAP evidence remain pending. pgTAP requires a local Supabase stack/Docker, which is unavailable and prohibited.
+- Production readiness remains unapproved. Phase 05.1 requires explicit separate migration approval. Phase 06 must not begin without explicit approval.

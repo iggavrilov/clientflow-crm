@@ -24,3 +24,10 @@ No license has been selected. Do not assume reuse rights until one is added.
 ### Phase 04.1 status
 
 The Phase 04 client workspace, restore correction, and service-reference correction are applied to the development Supabase project only. Synthetic API/security and authenticated browser acceptance passed after the final correction. See `docs/TEST_STRATEGY.md` for test coverage and outstanding checks. Phase 05 has not started.
+# Phase 05 finance module (local only)
+
+The client workspace now contains a local Finance tab for service fees, conditional due dates, planned government fees, expenses, payments, refunds, allocations, exchange-rate agreements, financial history, and client statements. All summary amounts are grouped by currency. Amount arithmetic uses integer minor units in TypeScript and `numeric(18,2)` in PostgreSQL.
+
+Migration `apps/web/supabase/migrations/202612200003_phase05_financial_management.sql` is prepared but **not applied** to any remote database. After a separate Phase 05.1 approval, verify its checksum and target, inspect migration history, and run the supported dry-run before remote application. The migration-dependent API suite is `apps/web/supabase/tests/api/phase05.api.test.ts`; its credentials and fixtures must remain synthetic and local.
+
+Phase 05 does not provide payment processing, tax invoice compliance, cloud receipt uploads, automatic exchange rates, or production readiness. See `docs/TEST_STRATEGY.md` and `docs/DATABASE_DESIGN.md` for the calculation and validation details. `npm run test:e2e:finance` is prepared for migration-approved synthetic AAL2 browser acceptance and must not run until its synthetic client fixture is configured.

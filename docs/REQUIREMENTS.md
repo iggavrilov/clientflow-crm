@@ -65,3 +65,8 @@ The owner approved this single migration for `archiveflow-dev`; it was applied a
 - Preserve RLS, composite ownership constraints, AAL2 gates, audit immutability, archive-only deletion, and service-role exclusion from frontend code.
 - Phase 04 database/API tests are prepared but were not executed. UI-only Playwright covers the backend-disabled login screen, not the new authenticated workspace. pgTAP remains blocked because Docker is unavailable. See [Test strategy](TEST_STRATEGY.md#phase-04-local-implementation-status).
 - The current local development result does not establish production readiness.
+# Phase 05 — client financial management
+
+The client workspace Finance tab provides service-level agreed fees and conditions, planned government fees, actual expenses, receipts/refunds, allocations, explicit conversion records, currency-separated summaries, immutable financial history, and a client statement with print and CSV export. Owner-authorized write RPCs require administrator AAL2. Currency choices are MDL, EUR, USD, RUB, and RON. The migration is local and unapplied pending Phase 05.1 approval.
+
+The system must distinguish planned, incurred, due, paid, refunded, allocated, unallocated, future conditional, and cancelled amounts. It must reject cross-owner relationships, over-allocation, currency-mismatched allocation, direct ledger mutation, audit/history tampering, and deleting finalized financial records. It must not perform bank integration, payment processing, automatic FX, tax accounting, or cloud receipt uploads.

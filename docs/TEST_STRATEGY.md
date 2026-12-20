@@ -216,3 +216,37 @@ Phase 04.1 acceptance is **PARTIAL and blocked on approval of the corrective mig
 - **PASS:** Authenticated Playwright: 1 test (53.9 seconds), covering synthetic TOTP, AAL2 session persistence, logout, protected routes, client/service/directory/request flows, axe, keyboard interaction, and 360/390/768/1024/1440 px viewports.
 - **PASS:** Typecheck, lint, unit tests (4 files/12 tests), backend-disabled Playwright (1 test), and production build. Build exited 0 and emitted bundles; Wrangler logged a non-fatal AppData log-write `EPERM` warning.
 - **BLOCKED / NOT RUN:** pgTAP due unavailable/prohibited Docker. **OUTSTANDING:** owner-specific MFA and recovery verification, production security acceptance. No sanitized screenshots were captured. No Phase 05 work has started.
+# Phase 05 local finance implementation status (2026-12-20)
+
+The Phase 05 migration `202612200003_phase05_financial_management.sql` is local only and was not applied remotely. SHA-256: `F93C71BB78D83AF14FD4BF1E3B14458CC442C3C0D1AC12D1DBC0D59643AE0AE9`. `apps/web/supabase/tests/api/phase05.api.test.ts` prepares synthetic API checks for anonymous/non-admin/AAL1 denial, two-admin isolation, AAL2 operations, service fee conditions, expense reimbursement, payment allocation limits and concurrency, refunds, financial corrections, explicit conversion rounding, cross-client denial, and audit/history protection. It cannot pass until a separately approved migration is applied and dedicated synthetic fixture variables are configured. Do not include passwords, TOTP secrets, API keys, session tokens, or customer details in test output.
+
+`apps/web/supabase/tests/database/202612200003_phase05_financial_management.sql` is a prepared pgTAP suite. It checks RLS/grants, AAL1/non-admin denial, AAL2 payment recording, cross-owner denial, generated financial history and audit, and tamper prevention. pgTAP is BLOCKED while Docker remains unavailable and prohibited.
+
+`apps/web/e2e/finance.auth.spec.ts` and `playwright.finance.config.ts` prepare the synthetic administrator TOTP/accessibility/responsive browser run. It requires an approved schema and a clearly synthetic `SUPABASE_TEST_FINANCE_CLIENT_ID`; it was NOT RUN because the migration remains unapplied.
+
+Automated unit tests cover exact minor-unit arithmetic, half-up FX conversion, currency separation, summary reconciliation, and CSV formula safety. Migration-dependent browser checks and 360/390/768/1024/1440 finance-page viewport acceptance remain NOT RUN until remote migration approval and synthetic fixture setup. Owner-specific MFA/recovery and production security acceptance remain outstanding.
+
+Executed locally for this checkpoint: TypeScript typecheck PASS; ESLint PASS; Vitest PASS (5 files, 18 tests); production build PASS (Wrangler state redirected to ignored project-local `.wrangler-state/xdg`, no EPERM warning or bundle-size warning); backend-disabled Playwright PASS (1 login/accessibility test). These checks do not execute the new database migration or finance API/browser suites.
+
+## Scenario matrix and expected accounting behavior
+
+| Scenario | Expected result |
+|---|---|
+| Free preliminary research | Zero agreed fee; no receivable |
+| Fixed service fee | One current service obligation in its original currency |
+| Success-conditioned fee | Future until service completion, then due |
+| Unsuccessful/cancelled service | No automatic success fee; manual reasoned correction is required |
+| Owner-advanced government fee | Actual expense plus one reimbursable obligation when configured |
+| Client-paid government fee | Actual expense shown separately; no second charge |
+| Fee included in fixed service price | Actual expense remains visible; no separate reimbursement obligation |
+| Additional reimbursable/non-reimbursable expense | Reimbursement obligation only when eligible and explicitly required |
+| Advance, partial, multiple, multi-service receipts | One receipt record; separate allocations cannot exceed unrefunded receipt value |
+| Unallocated credit/overpayment | Net receipts less allocations, grouped by currency |
+| Refund | Immutable refund references a receipt; allocated funds must first be released |
+| Multiple currencies / explicit conversion | Separate totals; saved-rate conversion snapshot only, no silent ledger rewrite |
+| Precision and rounding | Exact two-decimal minor units; explicit conversion half-up to two places |
+| Duplicate/concurrent/cross-client allocation | Unique payment-obligation pair, locked rows, and owner/client checks prevent duplication and over-allocation |
+| Cancellation/reopening and record retention | Reasoned status events; no permanent financial deletion; service cancellation creates no automatic fee |
+| Statement/CSV/dashboard | Excludes internal notes, formula-safes CSV, groups totals by currency, reconciles to ledger rows |
+
+Live verification of these expectations remains gated on Phase 05.1 migration approval.
