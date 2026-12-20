@@ -41,8 +41,7 @@ Deno.serve(async request => {
     return response(403, { error: "administrator_aal2_required" }, origin);
   }
 
-  const serviceClient = createClient(projectUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: profile, error: profileError } = await serviceClient.from("profiles").select("is_admin").eq("id", identity.user.id).maybeSingle();
+  const { data: profile, error: profileError } = await userClient.from("profiles").select("is_admin").eq("id", identity.user.id).maybeSingle();
   if (profileError || !profile?.is_admin) return response(403, { error: "administrator_aal2_required" }, origin);
 
   let documentId: string;
@@ -52,7 +51,7 @@ Deno.serve(async request => {
     documentId = body.documentId;
   } catch { return response(400, { error: "invalid_request" }, origin); }
 
-  const { data: document, error: documentError } = await serviceClient.from("client_documents")
+  const { data: document, error: documentError } = await userClient.from("client_documents")
     .select("id,owner_id,client_id,storage_path,content_type,byte_size,status")
     .eq("id", documentId).eq("owner_id", identity.user.id).maybeSingle();
   if (documentError || !document) return response(404, { error: "document_unavailable" }, origin);
@@ -62,6 +61,7 @@ Deno.serve(async request => {
     return response(409, { error: "document_not_validatable" }, origin);
   }
 
+  const serviceClient = createClient(projectUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const storage = serviceClient.storage.from(bucket);
   const { data: info, error: infoError } = await storage.info(document.storage_path);
   if (infoError || !documentStorageMetadataMatches(document.byte_size, document.content_type, info)) {
