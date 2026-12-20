@@ -195,3 +195,7 @@ Migration `apps/web/supabase/migrations/202612190002_phase04_client_workspace.sq
 - Automatic Data API table grants remain disabled; the migration explicitly grants only intended authenticated privileges.
 
 **Not verified on a live database:** effective remote privileges/policies, generated objects, API denial/allow behavior, AAL2, and audit/status triggers. Review and approve Phase 04.1 before any remote migration. The CLI's project label `production` is not enough to establish the target: recheck the exact project reference `eoqmuzqqjwxdnhyewaba` immediately before any later approved operation.
+
+### Phase 04.1 live security status (2026-12-20)
+
+The owner-approved `202612190002_phase04_client_workspace.sql` migration is applied only to `archiveflow-dev` (`eoqmuzqqjwxdnhyewaba`). Read-only catalog checks confirmed RLS and owner/AAL2 policies on each new table, no anonymous privileges, no authenticated DELETE/TRUNCATE, and no direct execution of trigger-only helpers. Existing administrator role counts remained 3 admins and 1 non-admin. The isolated Phase 02/03 API security suite passed with synthetic accounts. The Phase 04 API suite confirmed a client archive/restore defect: restore conflicts with already-present stage snapshots. A local corrective migration `202612200001_phase04_restore_idempotency.sql` is prepared but not applied pending separate owner approval. Live functional acceptance is incomplete; production security acceptance is not approved.

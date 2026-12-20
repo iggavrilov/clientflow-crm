@@ -98,3 +98,11 @@
 - **Scope boundary:** Files, Finance, and Family Tree are labeled planned and contain no operational controls. No file storage, payment ledger, family chart, public website integration, or production deployment is included.
 - **Migration gate:** `202612190002_phase04_client_workspace.sql` remains local and unapplied to `archiveflow-dev`. Remote application and schema-dependent live API/Playwright acceptance require a separate explicit Phase 04.1 approval. The migration's CLI transaction behavior is documented; no `CREATE INDEX CONCURRENTLY` or external side effect is included.
 - **Current validation:** TypeScript, lint, unit tests (12), production build, and backend-disabled UI Playwright pass. pgTAP is blocked by unavailable Docker; remote API and authenticated workspace tests are not run before the schema gate. A default Wrangler log-path permission warning remains in the production build output.
+
+## 2026-12-20 — Phase 04.1 archive/restore correction
+
+- The owner approved the checksum-verified client workspace migration for `archiveflow-dev`; remote inventory showed no object conflicts, and the migration applied successfully with owner-scoped AAL2 policies and explicit grants.
+- Live synthetic API testing showed that client restoration re-runs case-stage initialization and conflicts with preserved unique stage snapshots. Existing workflow progress must remain unchanged on restore.
+- A follow-up migration makes initialization idempotent with `ON CONFLICT (client_id, workflow_key, stage_key) DO NOTHING`. Keep it unapplied until the owner explicitly approves this second remote migration. Do not bypass policy or delete the retained archived synthetic fixture.
+- The authenticated API suites use shared synthetic MFA accounts. Run API test files sequentially to avoid concurrent session/challenge interference. The existing Phase 02/03 suite passed when isolated.
+- Phase 05 remains gated on archive/restore correction and remaining Phase 04 acceptance evidence.

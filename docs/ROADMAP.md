@@ -13,7 +13,7 @@ Owner-only CRM with clients/contacts, lead history, orders/stages, institution d
 | P0 | Auth/session and owner provisioning | MFA and unauthorized access tests |
 | P0 | Authentication acceptance | Synthetic TOTP/AAL2, API isolation, persisted session, logout and protected routes pass; owner-account AAL2 and recovery delivery remain separate checks |
 | P0 | Client/contact/lead lifecycle | Phase 03.1 development acceptance passed; owner-specific MFA/recovery and production review remain open |
-| P0 | Client-centric case workspace | Phase 04 local implementation; migration/API acceptance requires Phase 04.1 approval |
+| P0 | Client-centric case workspace | Phase 04 migration applied to archiveflow-dev; restore defect requires approved correction before acceptance |
 | P0 | Client service items, stage workflows, institution/service directories | Additive schema and synthetic pgTAP/PostgREST acceptance after migration approval |
 | P0 | Exact ledger calculations | currency/refund/rounding test matrix |
 | P0 | Private file lifecycle | authorized download and bypass denial tests |
@@ -33,7 +33,7 @@ Owner-only CRM with clients/contacts, lead history, orders/stages, institution d
 4. Phase 02.4/02.7 reviewed schema application and database catalog security verification (completed for `archiveflow-dev`).
 5. Phase 02.8 synthetic authentication and API security acceptance completed; pgTAP remains blocked by unavailable Docker, and owner-account current AAL2/recovery remain unverified.
 6. Phase 03 clients and incoming requests (development migration, synthetic API, authenticated browser, accessibility, and requested viewport checks passed).
-7. Phase 04 client-centric case management (local UI and migration prepared; remote migration unapplied; authenticated functional and accessibility acceptance pending Phase 04.1).
+7. Phase 04 client-centric case management (local UI implemented; approved migration applied to archiveflow-dev; authenticated acceptance found a client restore defect; corrective migration and further acceptance pending separate approval).
 8. Future approved work: private files, financial ledger, family relationships, tasks, reporting, export/recovery, and production readiness review.
 9. Website intake remains a separate integration decision; current public website and Formspree configuration are unchanged.
 
@@ -55,3 +55,7 @@ Future scope includes configurable workflows/currencies, advanced reporting, opt
 - Authenticated browser test completed TOTP/AAL2 and client/request actions, axe checks, and responsive checks at 360/390/768/1024/1440 px; session reload/logout/protected-route assertions passed. See `TEST_STRATEGY.md` for details.
 - pgTAP remains blocked because Docker is unavailable and prohibited. Owner-specific MFA/recovery and production security acceptance remain outstanding.
 - At the Phase 03.1 checkpoint, Phase 04 had not started; the owner later approved local Phase 04 development. Remote Phase 04 migration application remains gated on separate Phase 04.1 approval.
+
+## Phase 04.1 acceptance status (2026-12-20)
+
+The approved Phase 04 migration is live in `archiveflow-dev`; post-migration catalog checks passed. Authenticated API validation exposed a client restore failure caused by duplicate insertion of existing case stages. A local corrective migration is prepared but not applied. Phase 04 functional acceptance and Phase 05 readiness remain blocked on separate approval and validation of that correction. pgTAP and authenticated browser/accessibility tests remain outstanding.
