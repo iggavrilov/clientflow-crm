@@ -161,3 +161,9 @@
 - Make reservations idempotent by owner and request UUID. Keep object uploads non-upsert; retry the same request and validate an already stored object after transport failure. Expire reservations after 24 hours; permit supported Storage API removal only for failed incomplete objects after a one-hour grace period. Keep accepted documents archive-only and non-deletable through client APIs.
 - The Edge Function buffers up to 25 MiB and uses WebCrypto; maximum-size runtime CPU/memory performance and upload/cleanup race need acceptance evidence. Keep real sensitive files prohibited and production readiness blocked pending malware strategy, retention, incident response, backups, and runtime validation.
 - Remote preflight could not be repeated in this session because the linked Supabase CLI profile lacks an access token. The local migration checksum changed; no remote database, Storage, or deployment mutation occurred. Explicit owner approval remains required after successful preflight.
+
+### Owner-verified Phase 06 migration history (2026-12-20)
+
+- Owner reports local PowerShell confirmed all seven migrations through 202612200004 in both local and remote history, with Phase 05 migrations applied and exactly `202612200005_phase06_private_documents.sql` pending in a successful dry run. No remote changes occurred.
+- Treat this as migration history/dry-run evidence only. It does not verify the contents/security of migration 005, the Edge Function runtime, Storage policies after application, or functional/security acceptance. No application approval was given.
+- The agent CLI still returned `AccessTokenRequiredError`; a safe check found neither the process token variable nor the fallback token file in the agent-configured home. Credential content and OS keyring were not accessed. The owner PowerShell and agent command environment do not share an available CLI credential in this session. Do not create or copy another token solely for this report.

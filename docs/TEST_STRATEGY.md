@@ -310,10 +310,33 @@ The proposal `apps/web/supabase/proposed_migrations/202612200004_phase05_service
 - Corrected migration SHA-256: `A0E91A5FB416F1D5F2A2DCB5A64C625D36D1660994BAF3E5B01A106D87E19AB3`.
 - **PASS:** typecheck, ESLint, Vitest (6 files / 23 tests), production build, and UI-only Playwright (1 test). Build completed with the existing Wrangler log-path `EPERM` warning. Unit tests cover valid/invalid file signatures, empty/truncated content, size/MIME metadata mismatch, malformed/missing metadata, and SHA-256.
 - **NOT RUN:** authenticated document API and document Playwright suites because the remote migration is unapplied and Edge Function undeployed. pgTAP remains **BLOCKED** because Docker is unavailable/prohibited. Edge Function runtime execution and maximum-size CPU/memory measurements are **NOT RUN**.
-- **BLOCKED:** repeat remote schema/Storage inventory, migration history, and dry-run. The linked project ref locally is `eoqmuzqqjwxdnhyewaba`, but the Supabase CLI returned `AccessTokenRequiredError`; no access token was requested or printed. Remote state is not claimed verified in this remediation turn.
+- **BLOCKED in the agent environment:** repeat remote schema/Storage inventory, migration history, and dry-run. The linked project ref locally is `eoqmuzqqjwxdnhyewaba`, but the Supabase CLI returned `AccessTokenRequiredError`; no access token was requested or printed. Owner-verified history/dry-run evidence was provided later below; fresh schema/Storage inventory is still not claimed.
 - Do not apply or deploy this revision yet. Validate the Edge Function in a supported local database/function runtime, include the cleanup/upload race, complete read-only remote preflight, then seek explicit development application approval. Malware scanning, incident/retention procedures, and signed URL expiry after archive remain production blockers.
 
 ### Phase 06.2 acceptance matrix
 
 - Local PASS: malformed/absent/mismatched Storage metadata and invalid byte signatures; SHA-256; configured size boundary validation; frontend upload invocation compiles.
 - Prepared, NOT RUN: unauthenticated/non-admin/AAL1 denial; AAL2 admin success; owner/client/path binding; direct finalizer denial; MIME/size mismatch denial; missing object and invalid state; duplicate reservation; concurrent idempotent finalization; interrupted upload retry; cross-owner stale cleanup denial; stale cleanup only for failed incomplete objects; archive retention; audit redaction and integrity; signed URL and UI accessibility/responsive checks.
+
+## Phase 06 owner-verified migration evidence and local scope (2026-12-20)
+
+The owner reports from local PowerShell that Supabase CLI authentication works for `archiveflow-dev` (`eoqmuzqqjwxdnhyewaba`), migrations 001–004 are present locally and remotely, Phase 05 migrations 003/004 are applied, and the dry run lists exactly one pending migration: `202612200005_phase06_private_documents.sql`. No remote change occurred during that check. This is **OWNER-VERIFIED migration-history/dry-run evidence**, not a fresh functional, API, storage-policy, or security test by this agent. The listed 005 SHA-256 is `A0E91A5FB416F1D5F2A2DCB5A64C625D36D1660994BAF3E5B01A106D87E19AB3`. Migration 005 remains unapplied pending explicit approval.
+
+### Local feature inventory
+
+- **Implemented in local source:** client document metadata association; upload and same-reservation retry; archive; one-minute signed download; PDF/JPEG/PNG validation; 25 MiB cap; server-function source for signature, Storage metadata, size, and SHA-256 validation; owner/AAL2 SQL and Storage policies proposed in migration 005.
+- **Not implemented:** inline preview, print action, client photo/avatar management, and direct file-to-service association. The current database row associates a file to a client only. These must be scoped and delivered before they can be accepted as Phase 06 functionality.
+- **Free-tier planning:** Supabase currently lists 1 GB of Free file storage and a 50 MB maximum global file size; this feature's per-bucket limit is 25 MiB. Archived accepted files remain stored, and upload cleanup covers only incomplete objects, so retention and capacity monitoring are required. Confirm current plan limits before rollout. [Storage pricing](https://supabase.com/docs/guides/storage/pricing) · [upload limits](https://supabase.com/docs/guides/storage/uploads/file-limits)
+- **Not remotely live-verified:** proposed table, bucket, policies, finalizer, and Edge Function, because 005 is unapplied/undeployed. No authenticated document API or document Playwright run is claimed.
+
+### CLI authentication discrepancy
+
+In the agent execution environment, CLI 3.7.0 reported `AccessTokenRequiredError`. A non-content check found no `SUPABASE_ACCESS_TOKEN` process variable and no fallback access-token file at the configured `SUPABASE_HOME`; credential contents/keyring were not read. The owner’s separate local PowerShell reports successful login. Supabase documents that CLI login uses native OS credential storage when available and falls back to `<SUPABASE_HOME>\\access-token` otherwise. The evidence is consistent with the owner PowerShell and agent process not sharing the same native credential store or runtime profile; the exact keyring boundary cannot be determined without accessing credentials, which was not done. No token was requested, copied, or created.
+
+### Phase 06.1 acceptance plan
+
+1. Before any apply: verify project reference and migration checksum; perform read-only schema, Storage bucket/policy, grant/RPC inventory; confirm no conflicts; record dry run showing only 005 pending.
+2. After explicit apply approval: verify migration history, table/FK/index/RLS/trigger/function/grant catalog and private bucket restrictions; verify no prior data or administrator role changed.
+3. Synthetic authenticated API tests: anonymous/non-admin/AAL1 denial; AAL2 owner access; cross-owner/client/path denial; direct finalizer denial; actual MIME/size/signature mismatch; duplicate and concurrent finalization; retry after upload interruption; stale cleanup and audit; accepted/archive deletion denial; audit redaction/integrity.
+4. Authenticated Playwright: upload, pending/error/retry, archive, signed download, accessibility, keyboard flow, and viewports 360/390/768/1024/1440. Preview/print, photo, and service association are excluded until implemented.
+5. pgTAP remains blocked without Docker. Measure Edge Function runtime at the 25 MiB limit and exercise upload/cleanup concurrency before treating server validation as accepted. Keep malware scanning and production readiness outstanding.
