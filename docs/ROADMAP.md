@@ -91,3 +91,7 @@ Both approved financial migrations, `202612200003_phase05_financial_management.s
 ## Phase 06.1 acceptance checkpoint (2026-12-20)
 
 The approved Phase 06 migration 005 is applied to the development project and the validator function is deployed with JWT verification enabled. Remote catalog checks passed, but live synthetic upload acceptance found a document reservation UUID/path mismatch. Corrective migration 006 is prepared locally and is not applied; its current checksum is `E7946713EB4B1F09B8E0661E0D3AC652F01530941EACD92CF478C7CC55D92A57`. Phase 06.1 remains blocked pending approval and successful rerun. Production readiness is not established.
+
+### Phase 06.1 preflight update
+
+Migration 006 remains the sole pending migration. A SQL review added a path-consistency check before existing reservation retry or return. This changed its checksum; the prior approval covers the earlier version only. The latest read-only dry run could not connect to Postgres due missing/invalid CLI database-password authentication. No migration was applied. See `TEST_STRATEGY.md` for current hash and exact blocker.

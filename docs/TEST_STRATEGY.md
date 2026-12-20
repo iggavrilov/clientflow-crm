@@ -387,3 +387,9 @@ Local UI now includes attachment panels on service, expense and payment detail r
 - **Responsive/accessibility matrix:** NOT RUN for authenticated document and service/expense/payment attachment flows at 360/390/768/1024/1440 px. The passing login smoke is not evidence for these surfaces.
 - **Maximum-file runtime/CPU/memory, concurrent upload-vs-cleanup, PDF active-content behavior, malware detection, provider-level quota reconciliation:** NOT RUN or not provided. Malware detection is not implemented.
 - **pgTAP:** BLOCKED (Docker is unavailable and prohibited). **Production acceptance:** NOT APPROVED.
+
+## Phase 06.1 approval preflight update (2026-12-20)
+
+The owner approved checksum `E7946713EB4B1F09B8E0661E0D3AC652F01530941EACD92CF478C7CC55D92A57`, but a second full SQL review found that the retry branch could reactivate one of the old mismatched reservations before checking its `storage_path`. The local migration now checks the path on every existing reservation before returning or changing status. Its checksum therefore changed to `3E3F506F7E7E6416A38733C8B1B92392EBF9147376BA6B992B316DD61ED4213D`; the previous approval does not cover this file.
+
+A fresh migration list confirmed 005 applied and 006 sole pending on the exact target. The fresh CLI dry run could not connect because `cli_login_postgres` authentication failed with PostgreSQL SQLSTATE 28P01. The current agent process has no `SUPABASE_DB_PASSWORD`. No migration was applied. CLI documentation identifies `--password` as the remote database password input; credentials were not requested or exposed. Database apply and all migration-dependent acceptance remain blocked until a successful dry run is available with the corrected checksum.

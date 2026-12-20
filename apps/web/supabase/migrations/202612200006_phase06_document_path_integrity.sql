@@ -37,6 +37,9 @@ begin
   if p_request_id is null then raise exception 'Upload request identifier required'; end if;
   select * into v_row from public.client_documents d where d.owner_id=v_owner and d.request_id=p_request_id for update;
   if found then
+    if v_row.storage_path is distinct from (v_row.owner_id::text||'/'||v_row.id::text||'/content') then
+      raise exception 'Existing upload reservation path does not match its document';
+    end if;
     if v_row.client_id<>p_client_id or v_row.category<>p_category or v_row.original_filename<>btrim(p_original_filename) or v_row.title<>btrim(p_title)
        or v_row.content_type<>p_content_type or v_row.byte_size<>p_byte_size then
       raise exception 'Upload request does not match its reservation';

@@ -185,3 +185,9 @@
 - Latest local UI work adds per-service/expense/payment attachment views, owner-wide metadata storage estimates, and server/client image dimension limits. Storage estimates do not include orphan objects or authoritative provider usage; image bounds are not malware scanning.
 
 Correction to the earlier Phase 06 local-only note: migration 005 and the validator function were later approved and applied/deployed to `archiveflow-dev`; the current function is version 2 with JWT verification enabled. This does not mean upload acceptance passed. The reservation ID/path bug remains in the applied migration and blocks the upload workflow pending separate migration 006 approval.
+
+### Phase 06.1 corrected retry guard (2026-12-20)
+
+The first owner-approved migration 006 checksum was superseded after review showed an existing mismatched reservation could be set back to `uploading` before its path was checked. The revised migration checks the existing row's owner/id/path relationship before returning an existing status or changing the status. It preserves the same AAL2 and role checks, owner/client validation, postgres ownership, fixed empty search path, and authenticated-only execute grant; it does not delete accepted documents or storage objects. Current checksum: `3E3F506F7E7E6416A38733C8B1B92392EBF9147376BA6B992B316DD61ED4213D`.
+
+A fresh remote history check on `archiveflow-dev` showed migration 006 as the only pending migration. The dry run failed before execution because this CLI process could not authenticate to Postgres (`SQLSTATE 28P01`); no database mutation occurred. The previous checksum approval does not apply to the revised SQL.
