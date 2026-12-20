@@ -13,6 +13,17 @@ export type ClientRecord = {
   last_name: string;
   patronymic: string | null;
   latin_name: string | null;
+  first_name_latin?: string | null;
+  last_name_latin?: string | null;
+  date_of_birth?: string | null;
+  date_of_birth_precision?: "exact" | "month" | "year" | "approximate";
+  place_of_birth?: string | null;
+  residential_address?: string | null;
+  nationality?: string | null;
+  alternative_names?: string[];
+  historical_information_status?: "unconfirmed" | "partially_confirmed" | "conflicting" | "confirmed";
+  case_workflow_key?: "citizenship" | "archival_research" | "document_request";
+  case_state?: "active" | "on_hold" | "cancelled" | "completed";
   country: string | null;
   city: string | null;
   preferred_language: "ru" | "en" | "ro";
@@ -47,7 +58,7 @@ export type ClientDraft = Pick<ClientRecord,
   | "first_name" | "last_name" | "patronymic" | "latin_name" | "country" | "city"
   | "preferred_language" | "preferred_channel" | "source" | "referral"
   | "inquiry_description" | "internal_notes" | "first_contact_at" | "last_contact_at" | "next_follow_up_at"
->;
+> & Partial<Pick<ClientRecord, "first_name_latin" | "last_name_latin" | "date_of_birth" | "date_of_birth_precision" | "place_of_birth" | "residential_address" | "nationality" | "alternative_names" | "historical_information_status" | "case_workflow_key">>;
 
 export type ClientListItem = ClientRecord & { client_contacts: Pick<ClientContact, "id" | "kind" | "value" | "label" | "is_primary">[] };
 export type DuplicateCandidate = Pick<ClientRecord, "id" | "client_reference" | "first_name" | "last_name" | "city" | "status">;
@@ -62,7 +73,13 @@ function fail(message: string, error: unknown): never {
   throw new Error(message);
 }
 
-const CLIENT_COLUMNS = "id,owner_id,client_number,client_reference,first_name,last_name,patronymic,latin_name,country,city,preferred_language,preferred_channel,source,referral,status,inquiry_description,internal_notes,first_contact_at,last_contact_at,next_follow_up_at,created_at,updated_at,archived_at";
+const CLIENT_COLUMNS = "id,owner_id,client_number,client_reference,first_name,last_name,patronymic,latin_name,first_name_latin,last_name_latin,date_of_birth,date_of_birth_precision,place_of_birth,residential_address,nationality,alternative_names,historical_information_status,case_workflow_key,case_state,country,city,preferred_language,preferred_channel,source,referral,status,inquiry_description,internal_notes,first_contact_at,last_contact_at,next_follow_up_at,created_at,updated_at,archived_at";
+
+function chisinauDate(date: Date) {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Chisinau", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
+  const value = (type: string) => parts.find((part) => part.type === type)?.value ?? "00";
+  return `${value("year")}-${value("month")}-${value("day")}`;
+}
 
 export async function listClients(options: {
   query?: string;
@@ -184,31 +201,43 @@ export async function searchClientsForSelect(query: string): Promise<Pick<Client
 
 export type DashboardSummary = {
   clientCount: number;
-  activeRequestCount: number;
-  followUpCount: number;
-  recentRequests: { id: string; inquiry: string; source: string | null; status: string; created_at: string; clients: { client_reference: string; first_name: string; last_name: string } | null }[];
+  activeCaseCount: number;
+  pendingServiceCount: number;
+  overdueServiceCount: number;
+  awaitingResponseCount: number;
+  upcomingDeadlineCount: number;
+  recentClients: { id: string; client_reference: string; first_name: string; last_name: string; updated_at: string }[];
 };
 
 export async function getDashboardSummary(): Promise<DashboardSummary> {
   const db = api();
-  const start = new Date().toISOString();
-  const end = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-  const [clients, requests, followUps, requestFollowUps, recent] = await Promise.all([
+  const today = chisinauDate(new Date());
+  const end = new Date(`${today}T12:00:00Z`);
+  end.setUTCDate(end.getUTCDate() + 7);
+  const endDate = end.toISOString().slice(0, 10);
+  const [clients, cases, pending, overdue, awaiting, upcoming, recent] = await Promise.all([
     db.from("clients").select("id", { count: "exact", head: true }).neq("status", "archived"),
-    db.from("leads").select("id", { count: "exact", head: true }).not("status", "in", "(converted,rejected,closed)"),
-    db.from("clients").select("id", { count: "exact", head: true }).neq("status", "archived").gte("next_follow_up_at", start).lt("next_follow_up_at", end),
-    db.from("leads").select("id", { count: "exact", head: true }).gte("next_follow_up_at", start).lt("next_follow_up_at", end).not("status", "in", "(converted,rejected,closed)"),
-    db.from("leads").select("id,inquiry,source,status,created_at,clients(client_reference,first_name,last_name)").order("created_at", { ascending: false }).limit(5),
+    db.from("clients").select("id", { count: "exact", head: true }).neq("status", "archived").eq("case_state", "active"),
+    db.from("client_service_items").select("id", { count: "exact", head: true }).is("archived_at", null).not("status", "in", "(completed,cancelled)"),
+    db.from("client_service_items").select("id", { count: "exact", head: true }).is("archived_at", null).lt("expected_completion_date", today).not("status", "in", "(completed,cancelled)"),
+    db.from("client_service_items").select("id", { count: "exact", head: true }).is("archived_at", null).eq("status", "waiting_institution"),
+    db.from("client_service_items").select("id", { count: "exact", head: true }).is("archived_at", null).gte("expected_completion_date", today).lt("expected_completion_date", endDate).not("status", "in", "(completed,cancelled)"),
+    db.from("clients").select("id,client_reference,first_name,last_name,updated_at").neq("status", "archived").order("updated_at", { ascending: false }).limit(6),
   ]);
   if (clients.error) fail("Не удалось обновить количество клиентов.", clients.error);
-  if (requests.error) fail("Не удалось обновить количество запросов.", requests.error);
-  if (followUps.error) fail("Не удалось обновить количество напоминаний.", followUps.error);
-  if (requestFollowUps.error) fail("Не удалось обновить количество контактов по запросам.", requestFollowUps.error);
-  if (recent.error) fail("Не удалось загрузить последние запросы.", recent.error);
+  if (cases.error) fail("Не удалось обновить количество дел.", cases.error);
+  if (pending.error) fail("Не удалось обновить незавершённые услуги.", pending.error);
+  if (overdue.error) fail("Не удалось обновить просроченные услуги.", overdue.error);
+  if (awaiting.error) fail("Не удалось обновить ожидающие ответа документы.", awaiting.error);
+  if (upcoming.error) fail("Не удалось обновить ближайшие сроки.", upcoming.error);
+  if (recent.error) fail("Не удалось загрузить клиентов.", recent.error);
   return {
     clientCount: clients.count ?? 0,
-    activeRequestCount: requests.count ?? 0,
-    followUpCount: (followUps.count ?? 0) + (requestFollowUps.count ?? 0),
-    recentRequests: (recent.data ?? []) as unknown as DashboardSummary["recentRequests"],
+    activeCaseCount: cases.count ?? 0,
+    pendingServiceCount: pending.count ?? 0,
+    overdueServiceCount: overdue.count ?? 0,
+    awaitingResponseCount: awaiting.count ?? 0,
+    upcomingDeadlineCount: upcoming.count ?? 0,
+    recentClients: (recent.data ?? []) as DashboardSummary["recentClients"],
   };
 }

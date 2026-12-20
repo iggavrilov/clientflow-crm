@@ -178,3 +178,20 @@ The Phase 03 migration has since been explicitly approved and applied to `archiv
 - **Behavioral results:** the synthetic PostgREST suite passed after migration, including AAL1/AAL2, two-admin isolation, cross-owner read/write/FK denial, self-promotion, trigger-generated audits/history, timestamp updates, atomic request rollback/conversion, audit tampering, archival and delete denial. No owner credentials or real client data were used.
 - **Browser:** the network-enabled authenticated Playwright suite passed synthetic sign-in/TOTP/AAL2, client/request workflows, axe checks, responsive widths 360/390/768/1024/1440, reload, logout, and protected-route checks. The first restricted-network attempt and intermediate responsive fixes failed; the final complete run passed. Full details and retained synthetic fixture inventory are in `TEST_STRATEGY.md`.
 - **Outstanding:** pgTAP (Docker unavailable/prohibited), owner-specific current MFA and password recovery, full authenticated browser/accessibility/responsive acceptance, and production security review. This development acceptance is not production approval.
+
+## Phase 04 local security review (2026-12-20)
+
+Migration `apps/web/supabase/migrations/202612190002_phase04_client_workspace.sql` is not applied remotely. The following is a source review only; it is not evidence that the remote database already has these controls:
+
+- Reviewed local migration SHA-256: `BEC5996AA0210865F6A46FAF0FBDEE3C98425CF2888CA45E0B0B31E7D747BAEF`.
+
+- New case stage definitions, stage snapshots/history, institutions, service catalog, service items/status history, and client timeline all enable RLS. Each table is owner-scoped with a restrictive JWT AAL2 policy. Authenticated grants are limited to select/insert/update on mutable tables and select on append-only histories. No DELETE grant is added. PUBLIC and anon table privileges are revoked.
+- Client, parent service-item, catalog, institution, stage, history, and timeline relations use owner/client composite foreign keys where cross-owner references could otherwise be submitted through PostgREST.
+- `create_client_service_item` is `SECURITY INVOKER`, uses a fixed empty `search_path`, validates administrator/AAL2 and client/parent ownership, and is executable only by `authenticated`. It allocates per-client references under a transaction advisory lock. RLS and foreign keys remain the authorization boundary.
+- Trigger helpers that write protected audit/history/timeline data are `SECURITY DEFINER`, owned by `postgres`, and use an empty `search_path`. Execution is revoked from `PUBLIC`, `anon`, and `authenticated`; the functions run only through their database triggers. The client creation RPC remains guarded `SECURITY INVOKER` with its existing authenticated-only execute grant.
+- Audit metadata contains controlled identifiers, categories, and statuses. It does not copy client notes, service titles, contact values, or other form text. The user-facing timeline is separate, trigger-generated, and only readable through owner/AAL2 RLS. Append-only history tables expose no client write grants.
+- Service items and directory entries cannot be deleted through the Data API. Clients retain the archive/restore and permanent-delete guard; a new status snapshot restores the prior prospect/active status. Case workflow cannot be switched after stage snapshots exist.
+- Administrator provisioning and profile update grants remain unchanged. No Phase 04 function sets `is_admin` or replaces the mandatory administrator/AAL2 checks.
+- Automatic Data API table grants remain disabled; the migration explicitly grants only intended authenticated privileges.
+
+**Not verified on a live database:** effective remote privileges/policies, generated objects, API denial/allow behavior, AAL2, and audit/status triggers. Review and approve Phase 04.1 before any remote migration. The CLI's project label `production` is not enough to establish the target: recheck the exact project reference `eoqmuzqqjwxdnhyewaba` immediately before any later approved operation.

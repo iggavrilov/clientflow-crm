@@ -9,6 +9,7 @@ const emptyDraft: ClientDraft = {
   first_name: "", last_name: "", patronymic: "", latin_name: "", country: "", city: "",
   preferred_language: "ru", preferred_channel: null, source: "", referral: "",
   inquiry_description: "", internal_notes: "", first_contact_at: null, last_contact_at: null, next_follow_up_at: null,
+  first_name_latin: "", last_name_latin: "", date_of_birth: null, date_of_birth_precision: "exact", place_of_birth: "", residential_address: "", nationality: "", alternative_names: [], historical_information_status: "unconfirmed", case_workflow_key: "document_request",
 };
 const dateValue = (value: string) => dateOnlyToIso(value);
 const displayDate = (value: string | null | undefined) => value ? new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium", timeZone: "Europe/Chisinau" }).format(new Date(value)) : "—";
@@ -72,18 +73,20 @@ function ContactRows({ contacts, onChange }: { contacts: ContactDraft[]; onChang
   </fieldset>;
 }
 
-function ClientFields({ value, onChange }: { value: ClientDraft; onChange: (value: ClientDraft) => void }) {
+function ClientFields({ value, onChange, allowWorkflowChange = true }: { value: ClientDraft; onChange: (value: ClientDraft) => void; allowWorkflowChange?: boolean }) {
   const text = (key: keyof ClientDraft, label: string, options: { required?: boolean; maxLength?: number; placeholder?: string } = {}) => <label key={key}><span>{label}{options.required ? " *" : ""}</span><input value={String(value[key] ?? "")} required={options.required} maxLength={options.maxLength ?? 160} placeholder={options.placeholder} onChange={(event) => onChange({ ...value, [key]: event.target.value })} /></label>;
-  const date = (key: "first_contact_at" | "last_contact_at" | "next_follow_up_at", label: string) => <label key={key}><span>{label}</span><input type="date" value={isoToDateOnly(value[key])} onChange={(event) => onChange({ ...value, [key]: dateValue(event.target.value) })} /></label>;
+  const date = (key: "first_contact_at" | "next_follow_up_at" | "date_of_birth", label: string) => <label key={key}><span>{label}</span><input type="date" value={isoToDateOnly(value[key])} onChange={(event) => onChange({ ...value, [key]: dateValue(event.target.value) })} /></label>;
   return <>
     <div className="form-grid">
-      {text("first_name", "Имя", { maxLength: 120 })}{text("last_name", "Фамилия", { maxLength: 120 })}{text("patronymic", "Отчество", { maxLength: 120 })}{text("latin_name", "Имя латиницей", { maxLength: 240 })}
-      {text("country", "Страна проживания", { maxLength: 120 })}{text("city", "Город", { maxLength: 120 })}
-      <label><span>Предпочтительный канал</span><select value={value.preferred_channel ?? ""} onChange={(event) => onChange({ ...value, preferred_channel: (event.target.value || null) as ContactKind | null })}><option value="">Не выбран</option>{CONTACT_KINDS.map((kind) => <option key={kind} value={kind}>{KIND_LABELS[kind]}</option>)}</select></label>
-      <label><span>Язык общения</span><select value={value.preferred_language} onChange={(event) => onChange({ ...value, preferred_language: event.target.value as ClientDraft["preferred_language"] })}><option value="ru">Русский</option><option value="en">Английский</option><option value="ro">Румынский</option></select></label>
-      {text("source", "Источник обращения", { maxLength: 120 })}{text("referral", "Кто рекомендовал / детали", { maxLength: 240 })}
-      {date("first_contact_at", "Первое обращение")}{date("last_contact_at", "Последний контакт")}{date("next_follow_up_at", "Следующее напоминание")}
+      {text("first_name", "Имя на родном языке", { maxLength: 120 })}{text("last_name", "Фамилия на родном языке", { maxLength: 120 })}{text("patronymic", "Отчество", { maxLength: 120 })}{text("first_name_latin", "Имя латиницей", { maxLength: 120 })}{text("last_name_latin", "Фамилия латиницей", { maxLength: 120 })}
+      {date("date_of_birth", "Дата рождения")}{text("place_of_birth", "Место рождения", { maxLength: 240 })}{text("nationality", "Гражданство", { maxLength: 120 })}
+      {text("country", "Страна проживания", { maxLength: 120 })}{text("city", "Город проживания", { maxLength: 120 })}{text("residential_address", "Адрес проживания", { maxLength: 500 })}
+      <label><span>Сценарий дела</span><select disabled={!allowWorkflowChange} title={!allowWorkflowChange ? "Сценарий фиксируется при создании дела." : undefined} value={value.case_workflow_key ?? "document_request"} onChange={(event) => onChange({ ...value, case_workflow_key: event.target.value as "citizenship" | "archival_research" | "document_request" })}><option value="citizenship">Гражданство</option><option value="archival_research">Архивное исследование</option><option value="document_request">Получение документов</option></select></label>
+      <label><span>Точность даты рождения</span><select value={value.date_of_birth_precision ?? "exact"} onChange={(event) => onChange({ ...value, date_of_birth_precision: event.target.value as "exact" | "month" | "year" | "approximate" })}><option value="exact">Точная</option><option value="month">Известны месяц и год</option><option value="year">Известен год</option><option value="approximate">Примерная</option></select></label>
+      <label><span>Подтверждённость исторических сведений</span><select value={value.historical_information_status ?? "unconfirmed"} onChange={(event) => onChange({ ...value, historical_information_status: event.target.value as "unconfirmed" | "partially_confirmed" | "conflicting" | "confirmed" })}><option value="unconfirmed">Не подтверждены</option><option value="partially_confirmed">Частично подтверждены</option><option value="conflicting">Есть противоречия</option><option value="confirmed">Подтверждены</option></select></label>
+      {date("first_contact_at", "Дата первого контакта")}{date("next_follow_up_at", "Следующий контакт")}
     </div>
+    <label className="block-label"><span>Другие варианты имени и исторические написания</span><textarea rows={2} maxLength={2000} value={(value.alternative_names ?? []).join(", ")} onChange={(event) => onChange({ ...value, alternative_names: event.target.value.split(",").map(name => name.trim()).filter(Boolean) })} /></label>
     <label className="block-label"><span>Цель обращения</span><textarea rows={3} maxLength={4000} value={value.inquiry_description ?? ""} onChange={(event) => onChange({ ...value, inquiry_description: event.target.value })} /></label>
     <label className="block-label"><span>Внутренние заметки</span><textarea rows={4} maxLength={8000} value={value.internal_notes ?? ""} onChange={(event) => onChange({ ...value, internal_notes: event.target.value })} /></label>
   </>;
@@ -110,6 +113,7 @@ export function ClientFormPage() {
       preferred_channel: client.preferred_channel, source: client.source ?? "", referral: client.referral ?? "",
       inquiry_description: client.inquiry_description ?? "", internal_notes: client.internal_notes ?? "",
       first_contact_at: client.first_contact_at, last_contact_at: client.last_contact_at, next_follow_up_at: client.next_follow_up_at,
+      first_name_latin: client.first_name_latin ?? "", last_name_latin: client.last_name_latin ?? "", date_of_birth: client.date_of_birth ?? null, date_of_birth_precision: client.date_of_birth_precision ?? "exact", place_of_birth: client.place_of_birth ?? "", residential_address: client.residential_address ?? "", nationality: client.nationality ?? "", alternative_names: client.alternative_names ?? [], historical_information_status: client.historical_information_status ?? "unconfirmed", case_workflow_key: client.case_workflow_key ?? "document_request",
     }); }).catch((reason: unknown) => { if (current) setError(reason instanceof Error ? reason.message : "Не удалось загрузить клиента."); }).finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
   }, [clientId]);
@@ -148,7 +152,7 @@ export function ClientFormPage() {
     {error && <Message kind="error">{error}</Message>}
     {possibleDuplicates.length > 0 && <div className="duplicate-warning" role="alert"><strong>Найдены похожие клиенты</strong><p>Сравните карточки. Автоматического объединения не будет.</p><ul>{possibleDuplicates.map((client) => <li key={client.id}><Link to={`/clients/${client.id}`}>{client.client_reference} · {fullName(client)}{client.city ? ` · ${client.city}` : ""}</Link></li>)}</ul><div className="inline-actions"><button className="secondary" type="button" onClick={() => { setPossibleDuplicates([]); setConfirmDuplicates(false); }}>Проверить совпадения</button><button className="primary" type="button" onClick={() => { setConfirmDuplicates(true); setPossibleDuplicates([]); }}>Создать отдельно, без объединения</button></div></div>}
     <form className="panel feature-form" onSubmit={onSubmit}>
-      <div className="form-section"><h2>Данные клиента</h2><p className="muted">Имя или контакт обязателен. Остальные данные можно добавить позже.</p><ClientFields value={draft} onChange={setDraft} /></div>
+      <div className="form-section"><h2>Данные клиента</h2><p className="muted">Имя или контакт обязателен. Остальные данные можно добавить позже.</p><ClientFields value={draft} onChange={setDraft} allowWorkflowChange={!editing} /></div>
       {!editing && <ContactRows contacts={contacts} onChange={setContacts} />}
       <div className="form-actions"><Link className="secondary button-link" to={clientId ? `/clients/${clientId}` : "/clients"}>Отмена</Link><button className="primary" disabled={saving}>{saving ? "Сохранение…" : editing ? "Сохранить изменения" : "Создать клиента"}</button></div>
     </form>

@@ -12,13 +12,15 @@ Owner-only CRM with clients/contacts, lead history, orders/stages, institution d
 | P0 | Postgres schema, RLS threat model, environment isolation | reviewed migrations and deny tests |
 | P0 | Auth/session and owner provisioning | MFA and unauthorized access tests |
 | P0 | Authentication acceptance | Synthetic TOTP/AAL2, API isolation, persisted session, logout and protected routes pass; owner-account AAL2 and recovery delivery remain separate checks |
-| P0 | Client/contact/lead lifecycle | CRUD, duplicate review, history E2E (Phase 03.1 remote migration and synthetic API acceptance passed; authenticated browser acceptance blocked) |
-| P0 | Orders, stages, institution, tasks | deadline/state workflows E2E |
+| P0 | Client/contact/lead lifecycle | Phase 03.1 development acceptance passed; owner-specific MFA/recovery and production review remain open |
+| P0 | Client-centric case workspace | Phase 04 local implementation; migration/API acceptance requires Phase 04.1 approval |
+| P0 | Client service items, stage workflows, institution/service directories | Additive schema and synthetic pgTAP/PostgREST acceptance after migration approval |
 | P0 | Exact ledger calculations | currency/refund/rounding test matrix |
 | P0 | Private file lifecycle | authorized download and bypass denial tests |
 | P1 | Dashboard/reporting and localization | responsive, locale, accessibility evidence |
-| P1 | Replace dashboard/navigation placeholders | live metrics, recent requests, tasks, new request action, search, identity/settings |
-| P1 | Implement CRM section routes | clients, inquiries, orders, documents, finance, tasks, institutions, services, reports and backup modules |
+| P1 | Client-centric dashboard and primary navigation | implemented locally; verify live queries after migration approval |
+| P1 | Files, finance, family tree and advanced service editing | design only or partial metadata until a separately approved phase |
+| P1 | Implement remaining CRM modules | tasks, reports and backup/export remain future work |
 | P1 | Encrypted export/restore | isolated restore drill and checksums |
 | P2 | Synthetic public demo | independent env and isolation proof |
 | P2 | Website intake Worker | abuse, idempotency, failure, rollback proof |
@@ -30,12 +32,20 @@ Owner-only CRM with clients/contacts, lead history, orders/stages, institution d
 3. Phase 02.3 local runtime validation (completed with documented E2E limitations).
 4. Phase 02.4/02.7 reviewed schema application and database catalog security verification (completed for `archiveflow-dev`).
 5. Phase 02.8 synthetic authentication and API security acceptance completed; pgTAP remains blocked by unavailable Docker, and owner-account current AAL2/recovery remain unverified.
-6. Phase 03 clients and incoming requests (implemented; migration, synthetic API, authenticated browser, accessibility, and requested viewport checks passed). Orders and financial ledger remain future work.
-7. Phase 04 private document, tasks, reports, localization, accessibility and security hardening.
-8. Phase 05 demo isolation and recovery drills; production readiness decision.
-9. Separate approved integration project for website intake.
+6. Phase 03 clients and incoming requests (development migration, synthetic API, authenticated browser, accessibility, and requested viewport checks passed).
+7. Phase 04 client-centric case management (local UI and migration prepared; remote migration unapplied; authenticated functional and accessibility acceptance pending Phase 04.1).
+8. Future approved work: private files, financial ledger, family relationships, tasks, reporting, export/recovery, and production readiness review.
+9. Website intake remains a separate integration decision; current public website and Formspree configuration are unchanged.
 
 Future scope includes configurable workflows/currencies, advanced reporting, optional R2, notification automation, import/export, and website ingestion. Dependencies between milestones remain subject to architecture spike and cost review.
+
+## Phase 04 local implementation status (2026-12-20)
+
+- Main navigation is dashboard, clients, and settings/directories. Incoming requests remain reachable from a client record and their existing direct route.
+- The client detail route is a tabbed workspace. Overview displays expanded identity fields, contacts, case state and stage progress; Services and Documents supports client-linked service creation/editing, status/reference updates, filtering, sorting, archive/restore; History reads the database-generated timeline. Files, Finance, and Family Tree are explicitly non-operational planned sections.
+- Dashboard metrics use clients, case state, service status and expected dates. Directory UI configures per-owner service catalog, institutions, and workflow stages.
+- Migration `202612190002_phase04_client_workspace.sql` is local only. Do not link/apply/push any remote migration as part of Phase 04 implementation. Phase 04.1 requires exact target/history/dry-run/security review and explicit owner approval.
+- Typecheck, lint, 12 unit tests, production build, and backend-disabled UI Playwright pass. The final production build used a workspace-local Wrangler config path and emitted no Wrangler permission or chunk-splitting warning. Authenticated API tests and pgTAP are not run because the remote schema is unchanged and Docker is unavailable.
 
 ## Phase 03.1 acceptance (2026-12-19)
 
@@ -44,4 +54,4 @@ Future scope includes configurable workflows/currencies, advanced reporting, opt
 - Synthetic PostgREST security and Phase 03 workflow suite passed. Typecheck, lint, unit tests, production build, and backend-disabled UI Playwright passed.
 - Authenticated browser test completed TOTP/AAL2 and client/request actions, axe checks, and responsive checks at 360/390/768/1024/1440 px; session reload/logout/protected-route assertions passed. See `TEST_STRATEGY.md` for details.
 - pgTAP remains blocked because Docker is unavailable and prohibited. Owner-specific MFA/recovery and production security acceptance remain outstanding.
-- Phase 04 has not started and requires explicit owner approval.
+- At the Phase 03.1 checkpoint, Phase 04 had not started; the owner later approved local Phase 04 development. Remote Phase 04 migration application remains gated on separate Phase 04.1 approval.

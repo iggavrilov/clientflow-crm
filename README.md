@@ -4,7 +4,7 @@ Local foundation for a private archival research CRM and an isolated synthetic-d
 
 ## Status
 
-Phase 03 client and incoming-request workflows are implemented locally and the additive migration has been applied to the development project `archiveflow-dev`. Synthetic PostgREST and authenticated browser acceptance passed, including accessibility and responsive checks at the requested viewport widths. Production readiness is not approved. See [requirements](docs/REQUIREMENTS.md), [database design](docs/DATABASE_DESIGN.md), [security](docs/SECURITY.md), and [roadmap](docs/ROADMAP.md).
+Phase 03 client and incoming-request workflows were accepted for development on `archiveflow-dev`. Phase 04 now adds a client-centric case workspace locally. Its migration, `202612190002_phase04_client_workspace.sql`, has not been applied remotely. Overview, service records, activity history, and owner-scoped directories use the proposed schema; Files, Finance, and Family Tree are planned surfaces without operational controls. Production readiness is not approved. See [requirements](docs/REQUIREMENTS.md), [database design](docs/DATABASE_DESIGN.md), [security](docs/SECURITY.md), [test strategy](docs/TEST_STRATEGY.md), and [roadmap](docs/ROADMAP.md).
 
 ## Local prerequisites
 

@@ -157,4 +157,32 @@ No emails, phone numbers, passwords, tokens, or MFA seeds are included here. Syn
 
 ### Manual acceptance still required
 
-For owner spot-check, run the app from `apps/web` at `http://127.0.0.1:5173` with local project configuration and a synthetic AAL2 admin. Review the retained synthetic records listed above, test a fresh synthetic client/request if desired, confirm the archive/restore and responsive header behavior, and do not use real customer data. Do not proceed to Phase 04 until separately approved.
+For owner spot-check, run the app from `apps/web` at `http://127.0.0.1:5173` with local project configuration and a synthetic AAL2 admin. Review the retained synthetic records listed above, test a fresh synthetic client/request if desired, confirm the archive/restore and responsive header behavior, and do not use real customer data. Phase 04 is now underway locally; remote migration application and live workspace acceptance remain gated by explicit Phase 04.1 approval.
+
+## Phase 04 local implementation status (2026-12-20)
+
+### Executed local checks
+
+- **PASS:** `npm run typecheck`.
+- **PASS:** `npm run lint`.
+- **PASS:** `npm test` — 4 files and 12 tests, including Phase 04 case progress calculation.
+- **PASS:** `npm run test:e2e` — one backend-disabled login/accessibility test. This does not exercise the new authenticated client workspace.
+- **PASS:** `npm run build` completed after removing mixed static/dynamic imports. The final run used workspace-local Wrangler state and emitted no build warnings. A prior default-profile run logged an `EPERM` to the user AppData Wrangler log path; no secret values were printed.
+
+### Prepared but not executed
+
+- `apps/web/supabase/tests/database/202612190002_phase04_workspace.sql` is a 28-assertion pgTAP suite for AAL1/non-admin denial, stage snapshot and fixed workflow, composite service ownership, hierarchical references/cycle rejection, service creation/status history, automatic timeline/audit, timestamps, and client archive/restore status preservation. **BLOCKED / NOT RUN:** Docker and `psql` are not available, and Docker installation is prohibited.
+- `apps/web/supabase/tests/api/phase04.api.test.ts` uses only configured synthetic accounts in `archiveflow-dev` and verifies anonymous/non-admin/AAL1 denial, two-admin isolation, cross-owner FK denial, guarded service RPC, status/timeline/audit creation, metadata minimization, tampering denial, archival, and session revocation. **BLOCKED / NOT RUN:** the Phase 04 migration has not been applied; running this test against the current remote schema would produce invalid results and write no valid Phase 04 fixtures.
+- No Phase 04 accounts, services, institutions, or client fixtures have been created. The Phase 03 synthetic fixtures remain unchanged.
+- No authenticated Playwright, axe, or viewport check against the workspace was run. Current UI-only Playwright covers the backend-disabled login page only. Live workspace visual and accessibility acceptance waits for the migration approval and a fresh test fixture plan.
+
+### Owner manual acceptance after a separately approved migration
+
+1. Confirm the exact target `archiveflow-dev` (`eoqmuzqqjwxdnhyewaba`) and approved migration `202612190002_phase04_client_workspace.sql`. Apply only after a reviewed preflight and explicit Phase 04.1 authorization.
+2. Run the read-only SQL catalog checks in `DATABASE_DESIGN.md`, then rerun `npm run test:security-api` with the synthetic account variables in ignored `apps/web/.env.test.local`. Never send the values to chat or add them to Git.
+3. With a synthetic AAL2 admin, create one clearly synthetic client for each workflow, add multiple contacts, verify duplicate candidates and primary-contact behavior, update profile data, archive and restore, and confirm the `CL-` reference is unchanged.
+4. Update stage state and case state; verify history/timeline and that changing the workflow after stages exist is rejected. Add a service from catalog and institution, set person/application/date fields, update status/reference, archive and restore, and verify generated status/audit/timeline rows.
+5. Run authenticated Playwright and axe against the approved development project at 360, 390, 768, 1024, and 1440 px. Check no page-level horizontal overflow, direct tab links, keyboard labels/focus, loading/error/empty states, safe contact links, and AAL1/non-admin denial. Do not run destructive tests on the personal owner account.
+6. Keep synthetic fixtures unless an approved non-bypass cleanup path exists; append-only audit/history must not be deleted.
+
+Phase 04 implementation is not production readiness. Owner MFA/recovery, pgTAP, production security acceptance, and future files/finance/family-tree modules remain outstanding.

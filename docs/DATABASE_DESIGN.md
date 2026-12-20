@@ -134,14 +134,14 @@ The first query must return `postgres`; the update must return exactly the singl
 
 `202612190001_phase03_clients_inquiries.sql` adds generated client references (`CL-######`), Latin-script names, preferred channel, a generated simple-language search vector, follow-up indexes, a missing contact `updated_at`, and assessment/notes/follow-up/conversion fields on leads. It canonicalizes contact values before writes and aborts on normalized duplicate contact collisions. Primary contact uniqueness is one per client; a fixed-path `SECURITY DEFINER` trigger demotes the prior primary in the same transaction. New security-invoker RPCs create a client with contacts atomically, register a request with either an existing or new client, and convert an eligible request to active engagement. Each RPC checks `public.is_admin()` (including AAL2); execute is revoked from `PUBLIC` and `anon` and granted only to `authenticated`. No table grants, RLS policies, or ownership constraints are broadened.
 
-The migration has not been applied remotely. Before applying it, inspect the target catalog and history, review the migration diff, run it in a disposable local Supabase stack with the security suite, and obtain owner approval. Never use `db reset` against `archiveflow-dev`. Phase 03 API acceptance that depends on the new columns/RPCs is blocked until an approved migration is applied and verified.
+This migration was subsequently approved and applied to `archiveflow-dev` as recorded in Phase 03.1 below. Before any later migration, inspect the target catalog and history, review the complete diff, run tests in a disposable local Supabase stack where available, and obtain explicit approval. Never use `db reset` against `archiveflow-dev`.
 
 ## Phase 03 client and request workflows (2026-12-19)
 
 - Client records extend the existing `clients` table. Generated stable references/search vectors and normalized contact duplicate candidates avoid a parallel client model. Duplicate matches require human judgment; ambiguous records are never merged automatically.
 - Incoming requests continue to use `leads` and automatic `lead_status_history`. Database RPCs atomically create a new client with contacts plus request, or convert an eligible request into active engagement. Full order creation remains a later milestone.
 - The dashboard shows only metrics supported by the implemented client/request tables; order/payment metrics remain explicitly unavailable.
-- The additive migration `202612190001_phase03_clients_inquiries.sql` is local and unapplied. It must be approved and applied separately before the app can use its added fields/RPCs against `archiveflow-dev`; remote migration application is never automatic.
+- The additive migration `202612190001_phase03_clients_inquiries.sql` was subsequently approved and applied as documented in Phase 03.1 below; remote migration application is never automatic.
 - Phase 03 does not connect the public website, alter Formspree, expand table grants, create Orders/documents/payments, or claim production readiness.
 
 ## Phase 03.1 migration and verification (2026-12-19)
@@ -193,3 +193,92 @@ order by event_object_table, trigger_name;
 ```
 
 Expected RPC rows: `security_definer=false`, owner `postgres`, `anon_execute=false`, and `authenticated_execute=true`. The primary-contact trigger function has `security_definer=true`, owner `postgres`, and both API execute values false. Compare full policy/FK/grant inventories with the earlier verification queries in this document. The successful synthetic API suite provides behavioral checks, but pgTAP remains unrun because Docker is unavailable. No service-role key or real customer data was used.
+
+## Phase 04 client-centric case workspace (2026-12-20)
+
+`202612190002_phase04_client_workspace.sql` is additive and local only. It extends `clients` with names, birth/residence/history fields, a case workflow key/state, and the pre-archive status needed for a safe restore. It preserves `client_reference`, identity numbering, contacts, leads, audit events, and the existing role model. The existing `create_client_with_contacts(jsonb,jsonb)` RPC is replaced in place with a compatible version that accepts new optional client columns and still creates the client plus contacts in one transaction.
+
+The migration adds:
+
+- `case_stage_definitions` for owner-scoped default/custom process definitions; `client_case_stages` snapshots stages per client; `client_case_stage_history` records status changes.
+- `institutions` and `service_catalog` as owner-scoped configurable directories. Deactivation preserves existing references.
+- `client_service_items` with hierarchical per-client references and composite owner/client/parent/catalog/institution constraints; `client_service_status_history` is trigger-generated.
+- `client_timeline_events`, a user-facing, append-only, trigger-generated timeline distinct from `audit_events`.
+- RLS with explicit owner/AAL2 policies, minimal authenticated table grants, updated-at/status/audit/history/timeline triggers, and one `SECURITY INVOKER` RPC for safe service-item creation.
+
+Service-item references are allocated while holding a transaction advisory lock on the client. Root items start at `1.0`; child references extend their parent. A composite foreign key prevents cross-owner/client parent links, and a trigger rejects parent cycles or a child reference that does not extend its parent. The case workflow is fixed after stage snapshots are initialized so the snapshot cannot drift from the client's workflow field. Stage label/order changes are snapshots for future clients only.
+
+### Read-only SQL verification after a future approved apply
+
+Do not run migration or mutation statements from these checks. Before any application, the owner must approve Phase 04.1 separately. After an approved apply, run:
+
+```sql
+-- Migration ledger: expect Phase 02, 03 and exactly the reviewed Phase 04 version.
+select version, name
+from supabase_migrations.schema_migrations
+where version in ('202612180001','202612190001','202612190002')
+order by version;
+
+-- New tables and RLS; expect eight true rows.
+select c.relname, c.relrowsecurity, c.relforcerowsecurity
+from pg_class c join pg_namespace n on n.oid=c.relnamespace
+where n.nspname='public' and c.relkind='r'
+  and c.relname in ('case_stage_definitions','client_case_stages','client_case_stage_history',
+    'institutions','service_catalog','client_service_items','client_service_status_history','client_timeline_events')
+order by c.relname;
+
+-- Additive client columns; expect every named field to exist.
+select column_name, data_type
+from information_schema.columns
+where table_schema='public' and table_name='clients'
+  and column_name in ('first_name_latin','last_name_latin','date_of_birth','date_of_birth_precision',
+    'place_of_birth','residential_address','nationality','alternative_names',
+    'historical_information_status','case_workflow_key','case_state','status_before_archive')
+order by column_name;
+
+-- Owner/AAL2 policies; every listed table should have owner and restrictive AAL2 policies.
+select tablename, policyname, permissive, roles, cmd, qual, with_check
+from pg_policies
+where schemaname='public' and tablename in ('case_stage_definitions','client_case_stages',
+  'client_case_stage_history','institutions','service_catalog','client_service_items',
+  'client_service_status_history','client_timeline_events')
+order by tablename, policyname;
+
+-- Composite ownership constraints for client/owner and nested service references.
+select conrelid::regclass as table_name, conname, pg_get_constraintdef(oid) as definition
+from pg_constraint
+where connamespace='public'::regnamespace and contype='f'
+  and conrelid in ('public.client_case_stages'::regclass,'public.client_case_stage_history'::regclass,
+    'public.client_service_items'::regclass,'public.client_service_status_history'::regclass,
+    'public.client_timeline_events'::regclass)
+order by table_name::text, conname;
+
+-- Function owner, security mode, fixed search_path, and effective execute rights.
+select p.proname, pg_get_userbyid(p.proowner) as owner, p.prosecdef as security_definer,
+       p.proconfig as function_settings, p.proacl as function_acl,
+       has_function_privilege('anon',p.oid,'EXECUTE') as anon_execute,
+       has_function_privilege('authenticated',p.oid,'EXECUTE') as authenticated_execute
+from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+where n.nspname='public' and p.proname in ('create_client_with_contacts','create_client_service_item',
+  'seed_default_case_workflows','initialize_client_case_stages','prevent_case_workflow_switch',
+  'record_client_case_stage_change','validate_service_item_parent','record_client_timeline_event',
+  'record_service_item_status_change','capture_phase04_audit_event')
+order by p.proname;
+
+-- Updated-at, workflow, status-history, audit, timeline and delete-blocking triggers.
+select event_object_table, trigger_name, event_manipulation, action_timing
+from information_schema.triggers
+where trigger_schema='public' and event_object_table in ('clients','case_stage_definitions',
+  'client_case_stages','institutions','service_catalog','client_service_items')
+order by event_object_table, trigger_name, event_manipulation;
+
+-- Effective table ACLs. New tables should have no anon/PUBLIC rights and no authenticated DELETE.
+select table_name, grantee, privilege_type
+from information_schema.role_table_grants
+where table_schema='public' and table_name in ('case_stage_definitions','client_case_stages',
+  'client_case_stage_history','institutions','service_catalog','client_service_items',
+  'client_service_status_history','client_timeline_events')
+order by table_name, grantee, privilege_type;
+```
+
+Expected: eight new tables with RLS enabled; every new policy includes `public.is_admin()` plus `auth.uid()` owner scoping, and a restrictive `aal2` predicate. `create_client_service_item` and `create_client_with_contacts` are security-invoker functions owned by `postgres`, not executable by PUBLIC/anon and executable by authenticated. Trigger helpers are security-definer, owned by `postgres`, empty search path, and not directly executable by API roles. Authenticated must have no DELETE on new tables; history/timeline must have no INSERT or UPDATE grants. The CLI migration runner must report no migration error and the subsequent dry run must show no pending migration. **None of these remote checks have been run for Phase 04.**

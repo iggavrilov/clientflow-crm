@@ -1,4 +1,4 @@
-# Phase 03 Requirements: Clients and Incoming Requests
+# ArchiveFlow CRM Requirements — Current Scope
 
 ## Scope
 
@@ -28,10 +28,40 @@ Implement owner-scoped, AAL2-protected client and incoming-request workflows in 
 - Use live Supabase reads/writes for the implemented features. Keep placeholders only for unimplemented modules.
 - Verify forms, normalization, duplicate candidate handling, archive, ownership/AAL2 denial, reference generation, request history, conversion, and dashboard summary.
 
-## Phase 03 database draft
+## Phase 03 migration status
 
-`apps/web/supabase/migrations/202612190001_phase03_clients_inquiries.sql` is prepared locally. It is additive, transactional when applied through the Supabase migration runner, and has **not** been applied to `archiveflow-dev`. The new UI features requiring its columns/RPCs are therefore not ready for remote acceptance until the owner separately approves and applies this migration.
+`apps/web/supabase/migrations/202612190001_phase03_clients_inquiries.sql` was additive and was subsequently approved and applied to `archiveflow-dev`. The Phase 03.1 record below supersedes the original local-draft status.
 
 ### Phase 03.1 status update (2026-12-19)
 
-The owner subsequently approved this single migration for `archiveflow-dev`; it has been applied and its catalog state and synthetic PostgREST security/workflow checks passed. The migration history is up to date. The preceding “prepared locally” statement records the earlier Phase 03 implementation state and is superseded for current status by this acceptance note. Authenticated browser lifecycle/accessibility/responsive acceptance remains blocked by browser-side Auth health/configuration. pgTAP, owner-specific MFA/recovery, and production readiness remain outstanding. See `TEST_STRATEGY.md` for evidence and retained synthetic fixtures.
+The owner approved this single migration for `archiveflow-dev`; it was applied and its catalog state and synthetic PostgREST security/workflow checks passed. Migration history is up to date. Authenticated browser lifecycle/accessibility/responsive acceptance passed for Phase 03.1 using approved synthetic accounts. pgTAP, owner-specific MFA/recovery, and production readiness remain outstanding. See `TEST_STRATEGY.md` for evidence and retained synthetic fixtures.
+
+## Phase 04: client-centric case management
+
+### Client identity and profile
+
+- Keep the existing stable `CL-######` reference and owner-scoped client record.
+- Store the client's original-script first and last name and patronymic, separate Latin first and last name, birth date with precision, birth place, nationality, residence country/city/address, and alternative or historical spellings with an explicit confirmation state.
+- Use generated initials only for the client avatar. Do not store a client image in this phase.
+- Preserve multiple typed contacts, labels, one primary contact, normalization, duplicate candidate review, and safe external communication links.
+- Keep status distinct from case state. Preserve referral, preferred channel, and last-contact fields for compatibility, but remove them from the main client workspace form and summary.
+- Allow archive and restore while preserving the pre-archive prospect/active status; do not offer permanent deletion.
+
+### Client workspace, case progress, and services
+
+- Make Dashboard, Clients, and Settings/directories the primary navigation. Existing incoming requests remain reachable from client records and their existing route rather than as a top-level navigation item.
+- Give each client a direct-link workspace with Overview, Services and Documents, Files, Finance, Family Tree, and History tabs.
+- Implement Overview, Services and Documents, and History against Supabase records. Files, Finance, and Family Tree are planned surfaces only; they have no upload, payment, ledger, or family-chart controls.
+- Initialize a per-client snapshot from a citizenship, archival research, or document request workflow. Stages can be pending, in progress, completed, skipped, or not applicable. Progress counts completed applicable stages and is not a duration estimate.
+- Keep stage history append-only. Workflow label/order changes affect new cases; a client's workflow choice is fixed after its stage snapshot is initialized.
+- Store service items directly under a client with generated/editable hierarchical references, optional service/institution/person/application links, dates, status, comments, priority, and follow-up. Archive and restore items; do not delete them.
+- Keep institutions, service catalog, and per-owner stage definitions configurable. Deactivate entries rather than remove historical references. Do not seed unverified institution contacts.
+- Generate the user-facing append-only timeline from database triggers. Keep it separate from the security audit log and exclude form text from event metadata.
+- Dashboard counts active clients/cases, unfinished and overdue services, services awaiting institution response, upcoming deadlines, and recently updated clients. Do not show fabricated order or financial figures.
+
+### Phase 04 security and delivery gate
+
+- Migration `apps/web/supabase/migrations/202612190002_phase04_client_workspace.sql` is local and additive; it has **not** been applied to `archiveflow-dev`. Any remote mutation requires explicit Phase 04.1 approval.
+- Preserve RLS, composite ownership constraints, AAL2 gates, audit immutability, archive-only deletion, and service-role exclusion from frontend code.
+- Phase 04 database/API tests are prepared but were not executed. UI-only Playwright covers the backend-disabled login screen, not the new authenticated workspace. pgTAP remains blocked because Docker is unavailable. See [Test strategy](TEST_STRATEGY.md#phase-04-local-implementation-status).
+- The current local development result does not establish production readiness.
