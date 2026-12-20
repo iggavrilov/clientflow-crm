@@ -59,6 +59,8 @@ export async function cleanupStaleClientDocumentUpload(document: ClientDocument)
   // deletion for failed, stale reservations belonging to the current owner.
   const { error: removeError } = await db().storage.from(PRIVATE_DOCUMENT_BUCKET).remove([document.storage_path]);
   check(removeError);
+  const { error: completionError } = await db().rpc("record_client_document_cleanup_completed", { p_document_id: document.id });
+  check(completionError);
 }
 
 export async function archiveClientDocument(documentId: string): Promise<void> {

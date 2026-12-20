@@ -185,6 +185,24 @@ begin
   values(v_owner,v_owner,'incomplete_upload_cleanup_requested','client_document',p_document_id,jsonb_build_object('status','failed'));
 end $$;
 
+create function public.record_client_document_cleanup_completed(p_document_id uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare v_owner uuid:=(select auth.uid()); v_row public.client_documents;
+begin
+  if v_owner is null or not (select public.is_admin()) or (select auth.jwt()->>'aal')<>'aal2' then raise exception 'Administrator AAL2 required'; end if;
+  select * into v_row from public.client_documents d where d.id=p_document_id and d.owner_id=v_owner for update;
+  if not found or v_row.status<>'failed' or v_row.created_at>=now()-interval '24 hours'
+     or v_row.updated_at>=now()-interval '1 hour'
+     or exists(select 1 from storage.objects o where o.bucket_id='archiveflow-private-documents' and o.name=v_row.storage_path) then
+    raise exception 'Upload cleanup has not completed';
+  end if;
+  if not exists(select 1 from public.audit_events a where a.owner_id=v_owner and a.target_type='client_document'
+      and a.target_id=p_document_id and a.action='incomplete_upload_cleanup_completed') then
+    insert into public.audit_events(owner_id,actor_id,action,target_type,target_id,metadata)
+    values(v_owner,v_owner,'incomplete_upload_cleanup_completed','client_document',p_document_id,jsonb_build_object('status','failed','object_removed',true));
+  end if;
+end $$;
+
 create function public.archive_client_document(p_document_id uuid)
 returns void language plpgsql security definer set search_path = '' as $$
 begin
@@ -211,6 +229,7 @@ alter function public.finalize_client_document(uuid,text,uuid) owner to postgres
 alter function public.fail_client_document_upload(uuid) owner to postgres;
 alter function public.expire_stale_client_document_upload(uuid) owner to postgres;
 alter function public.audit_client_document_cleanup(uuid) owner to postgres;
+alter function public.record_client_document_cleanup_completed(uuid) owner to postgres;
 alter function public.archive_client_document(uuid) owner to postgres;
 alter function public.authorize_client_document_download(uuid) owner to postgres;
 revoke all on function public.reserve_client_document(uuid,uuid,text,text,text,bigint) from public,anon;
@@ -218,6 +237,7 @@ revoke all on function public.finalize_client_document(uuid,text,uuid) from publ
 revoke all on function public.fail_client_document_upload(uuid) from public,anon;
 revoke all on function public.expire_stale_client_document_upload(uuid) from public,anon;
 revoke all on function public.audit_client_document_cleanup(uuid) from public,anon;
+revoke all on function public.record_client_document_cleanup_completed(uuid) from public,anon;
 revoke all on function public.archive_client_document(uuid) from public,anon;
 revoke all on function public.authorize_client_document_download(uuid) from public,anon;
 grant execute on function public.reserve_client_document(uuid,uuid,text,text,text,bigint) to authenticated;
@@ -225,6 +245,7 @@ grant execute on function public.finalize_client_document(uuid,text,uuid) to ser
 grant execute on function public.fail_client_document_upload(uuid) to authenticated;
 grant execute on function public.expire_stale_client_document_upload(uuid) to authenticated;
 grant execute on function public.audit_client_document_cleanup(uuid) to authenticated;
+grant execute on function public.record_client_document_cleanup_completed(uuid) to authenticated;
 grant execute on function public.archive_client_document(uuid) to authenticated;
 grant execute on function public.authorize_client_document_download(uuid) to authenticated;
 
