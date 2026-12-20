@@ -5,6 +5,20 @@ export type DocumentCategory = "identity" | "civil_record" | "correspondence" | 
 
 export type DocumentFileLike = Pick<File, "name" | "type" | "size" | "arrayBuffer">;
 
+export function documentMimeFromSignature(bytes: Uint8Array): DocumentMimeType | null {
+  if (new TextDecoder().decode(bytes.slice(0, 5)) === "%PDF-") return "application/pdf";
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if ([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((value, index) => bytes[index] === value)) return "image/png";
+  return null;
+}
+
+export function documentStorageMetadataMatches(expectedSize: number, expectedMime: DocumentMimeType, metadata: { size?: unknown; mimetype?: unknown } | null | undefined): boolean {
+  if (!metadata || !Number.isSafeInteger(expectedSize) || expectedSize < 1 || expectedSize > DOCUMENT_MAX_BYTES) return false;
+  const actualSize = typeof metadata.size === "number" ? metadata.size
+    : typeof metadata.size === "string" && /^[0-9]{1,8}$/.test(metadata.size) ? Number(metadata.size) : Number.NaN;
+  return Number.isSafeInteger(actualSize) && actualSize === expectedSize && metadata.mimetype === expectedMime;
+}
+
 export async function validateDocumentFile(file: DocumentFileLike): Promise<DocumentMimeType> {
   if (!file.size || file.size > DOCUMENT_MAX_BYTES) throw new Error("Файл должен быть меньше 25 МБ.");
   if (!DOCUMENT_MIME_TYPES.includes(file.type as DocumentMimeType)) throw new Error("Поддерживаются только PDF, JPEG и PNG.");
@@ -17,13 +31,7 @@ export async function validateDocumentFile(file: DocumentFileLike): Promise<Docu
     throw new Error("Имя файла или расширение не соответствует типу содержимого.");
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const startsWith = (...signature: number[]) => signature.every((byte, index) => bytes[index] === byte);
-  const validSignature = file.type === "application/pdf"
-    ? new TextDecoder().decode(bytes.slice(0, 5)) === "%PDF-"
-    : file.type === "image/png"
-      ? startsWith(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)
-      : startsWith(0xff, 0xd8, 0xff);
-  if (!validSignature) throw new Error("Содержимое файла не соответствует его типу.");
+  if (documentMimeFromSignature(bytes) !== file.type) throw new Error("Содержимое файла не соответствует его типу.");
   return file.type as DocumentMimeType;
 }
 

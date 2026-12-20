@@ -4,6 +4,8 @@ import type { DocumentCategory, DocumentMimeType } from "./document-validation";
 export const PRIVATE_DOCUMENT_BUCKET = "archiveflow-private-documents";
 export type ClientDocument = {
   id: string;
+  request_id: string;
+  storage_path: string;
   client_id: string;
   category: DocumentCategory;
   original_filename: string;
@@ -25,26 +27,38 @@ function check(error: { message: string } | null) {
 }
 
 export async function getClientDocuments(clientId: string): Promise<ClientDocument[]> {
-  const { data, error } = await db().from("client_documents").select("id,client_id,category,original_filename,content_type,byte_size,sha256,status,uploaded_at,archived_at,created_at").eq("client_id", clientId).order("created_at", { ascending: false });
+  const { data, error } = await db().from("client_documents").select("id,request_id,storage_path,client_id,category,original_filename,content_type,byte_size,sha256,status,uploaded_at,archived_at,created_at").eq("client_id", clientId).order("created_at", { ascending: false });
   check(error);
   return (data ?? []) as ClientDocument[];
 }
 
-export async function uploadClientDocument(clientId: string, category: DocumentCategory, file: File, contentType: DocumentMimeType, checksum: string): Promise<void> {
+export async function uploadClientDocument(clientId: string, category: DocumentCategory, file: File, contentType: DocumentMimeType, requestId: string = crypto.randomUUID()): Promise<void> {
   const { data: reservation, error: reserveError } = await db().rpc("reserve_client_document", {
-    p_client_id: clientId, p_category: category, p_original_filename: file.name, p_content_type: contentType, p_byte_size: file.size,
+    p_request_id: requestId, p_client_id: clientId, p_category: category, p_original_filename: file.name, p_content_type: contentType, p_byte_size: file.size,
   });
   check(reserveError);
-  const row = (reservation as { document_id: string; storage_path: string }[] | null)?.[0];
+  const row = (reservation as { document_id: string; storage_path: string; document_status: ClientDocument["status"] }[] | null)?.[0];
   if (!row) throw new Error("Не удалось подготовить безопасную загрузку.");
+  if (row.document_status === "available") return;
+  if (row.document_status === "archived") throw new Error("Эта загрузка уже архивирована и не может быть повторена.");
   const storage = db().storage.from(PRIVATE_DOCUMENT_BUCKET);
   const { error: uploadError } = await storage.upload(row.storage_path, file, { contentType, cacheControl: "60", upsert: false });
-  if (uploadError) {
-    await db().rpc("fail_client_document_upload", { p_document_id: row.document_id });
-    throw new Error("Загрузка не завершена. Запись сохранена для проверки; повторите загрузку позже.");
+  const { error: validationError } = await db().functions.invoke("validate-client-document", { body: { documentId: row.document_id } });
+  if (validationError) {
+    const stage = uploadError ? "Загрузка могла прерваться или завершиться без ответа." : "Файл загружен и ожидает серверной проверки.";
+    throw new Error(`${stage} Повторите ту же загрузку; документ не станет доступен до проверки.`);
   }
-  const { error: finalizeError } = await db().rpc("finalize_client_document", { p_document_id: row.document_id, p_sha256: checksum });
-  check(finalizeError);
+}
+
+export async function cleanupStaleClientDocumentUpload(document: ClientDocument): Promise<void> {
+  const { error } = await db().rpc("expire_stale_client_document_upload", { p_document_id: document.id });
+  check(error);
+  const { error: auditError } = await db().rpc("audit_client_document_cleanup", { p_document_id: document.id });
+  check(auditError);
+  // Removal uses the supported Storage API. The database policy only permits
+  // deletion for failed, stale reservations belonging to the current owner.
+  const { error: removeError } = await db().storage.from(PRIVATE_DOCUMENT_BUCKET).remove([document.storage_path]);
+  check(removeError);
 }
 
 export async function archiveClientDocument(documentId: string): Promise<void> {

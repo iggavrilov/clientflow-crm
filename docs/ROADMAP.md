@@ -43,7 +43,7 @@ Future scope includes configurable workflows/currencies, advanced reporting, opt
 
 ### Phase 06 scope (2026-12-20)
 
-Following the approved roadmap's next unimplemented P0, Phase 06 implements private client document lifecycle in the existing Files tab. Scope is metadata, private upload/download, short-lived signed links, archive-only retention, and owner/AAL2 authorization. The migration is prepared locally only; remote database/storage application requires target and storage-policy preflight and separate approval. Server-side malware scanning/signature inspection, production retention/legal decisions, independent backups, and recovery drills remain gates before real documents.
+Following the approved roadmap's next unimplemented P0, Phase 06 implements private client document lifecycle in the existing Files tab. Phase 06.2 adds server-side signature/size/MIME/hash validation, idempotent retries, stale incomplete upload cleanup, and service-only finalization locally. The corrected migration remains unapplied and its Edge Function undeployed. Repeat remote preflight is blocked by missing CLI login in this session. Migration application is **NO-GO** until the remote preflight is repeated and the Edge Function’s supported runtime/resource behavior is verified. Malware detection, production retention/legal decisions, independent backups, and recovery drills remain gates before real documents.
 
 ## Phase 04 local implementation status (2026-12-20)
 

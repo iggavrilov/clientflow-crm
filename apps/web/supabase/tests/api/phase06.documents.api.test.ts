@@ -62,23 +62,47 @@ describe("Phase 06 private document storage and authorization", () => {
     expect((await anonymous.from("client_documents").select("id")).error).not.toBeNull();
     expect((await anonymous.storage.from(PRIVATE_DOCUMENT_BUCKET).list()).error).not.toBeNull();
     expect((await nonAdmin.from("client_documents").select("id")).data).toEqual([]);
-    expect((await nonAdmin.rpc("reserve_client_document", { p_client_id: config.foreignClientId, p_category: "other", p_original_filename: "synthetic.pdf", p_content_type: "application/pdf", p_byte_size: 20 })).error).not.toBeNull();
+    expect((await nonAdmin.rpc("reserve_client_document", { p_request_id: crypto.randomUUID(), p_client_id: config.foreignClientId, p_category: "other", p_original_filename: "synthetic.pdf", p_content_type: "application/pdf", p_byte_size: 20 })).error).not.toBeNull();
     expect((await secondAdmin.from("client_documents").select("id")).data).toEqual([]);
 
     await admin.auth.signOut();
     const aal1 = await admin.auth.signInWithPassword({ email: config.adminEmail!, password: config.adminPassword! }); if (aal1.error) throw aal1.error;
     expect((await admin.from("client_documents").select("id")).data).toEqual([]);
-    expect((await admin.rpc("reserve_client_document", { p_client_id: config.clientId, p_category: "other", p_original_filename: "synthetic.pdf", p_content_type: "application/pdf", p_byte_size: 20 })).error).not.toBeNull();
+    expect((await admin.rpc("reserve_client_document", { p_request_id: crypto.randomUUID(), p_client_id: config.clientId, p_category: "other", p_original_filename: "synthetic.pdf", p_content_type: "application/pdf", p_byte_size: 20 })).error).not.toBeNull();
     await authenticateAal2(admin, config.adminTotp!, config.adminFactor!);
 
-    const reserved = await admin.rpc("reserve_client_document", { p_client_id: config.clientId, p_category: "civil_record", p_original_filename: "SYNTHETIC_PHASE06_RECORD.pdf", p_content_type: "application/pdf", p_byte_size: 25 });
+    const duplicateKey = crypto.randomUUID();
+    const duplicateInput = { p_request_id: duplicateKey, p_client_id: config.clientId, p_category: "other", p_original_filename: "SYNTHETIC_IDEMPOTENCY.pdf", p_content_type: "application/pdf", p_byte_size: 20 };
+    const firstReservation = await admin.rpc("reserve_client_document", duplicateInput);
+    const repeatedReservation = await admin.rpc("reserve_client_document", duplicateInput);
+    expect(firstReservation.error).toBeNull();
+    expect(repeatedReservation.data?.[0]?.document_id).toBe(firstReservation.data?.[0]?.document_id);
+    expect((await secondAdmin.rpc("expire_stale_client_document_upload", { p_document_id: firstReservation.data?.[0]?.document_id })).error).not.toBeNull();
+
+    const mismatchReservation = await admin.rpc("reserve_client_document", {
+      p_request_id: crypto.randomUUID(), p_client_id: config.clientId, p_category: "other",
+      p_original_filename: "SYNTHETIC_MISMATCH.pdf", p_content_type: "application/pdf", p_byte_size: 25,
+    });
+    expect(mismatchReservation.error).toBeNull();
+    const mismatchPath = mismatchReservation.data?.[0]?.storage_path;
+    const mismatchDocumentId = mismatchReservation.data?.[0]?.document_id;
+    const wrongMime = new Blob(["%PDF-1.7\n"], { type: "image/png" });
+    expect((await admin.storage.from(PRIVATE_DOCUMENT_BUCKET).upload(mismatchPath, wrongMime, { contentType: "image/png", upsert: false })).error).toBeNull();
+    expect((await admin.functions.invoke("validate-client-document", { body: { documentId: mismatchDocumentId } })).error).not.toBeNull();
+
+    const requestId = crypto.randomUUID();
+    const pdf = new Blob(["%PDF-1.7\n% SYNTHETIC TEST DOCUMENT\n%%EOF\n"], { type: "application/pdf" });
+    const reserved = await admin.rpc("reserve_client_document", { p_request_id: requestId, p_client_id: config.clientId, p_category: "civil_record", p_original_filename: "SYNTHETIC_PHASE06_RECORD.pdf", p_content_type: "application/pdf", p_byte_size: pdf.size });
     expect(reserved.error).toBeNull(); documentId = reserved.data[0].document_id; objectPath = reserved.data[0].storage_path;
     expect((await admin.from("client_documents").insert({ owner_id: (await admin.auth.getUser()).data.user?.id, client_id: config.clientId, category: "other", original_filename: "fake.pdf", content_type: "application/pdf", byte_size: 20, storage_path: "fake/path" })).error).not.toBeNull();
     expect((await secondAdmin.rpc("authorize_client_document_download", { p_document_id: documentId })).error).not.toBeNull();
-    const pdf = new Blob(["%PDF-1.7\n% SYNTHETIC TEST DOCUMENT\n%%EOF\n"], { type: "application/pdf" });
     expect((await admin.storage.from(PRIVATE_DOCUMENT_BUCKET).upload(objectPath, pdf, { contentType: "application/pdf", upsert: false })).error).toBeNull();
-    const checksum = Buffer.from(await crypto.subtle.digest("SHA-256", await pdf.arrayBuffer())).toString("hex");
-    expect((await admin.rpc("finalize_client_document", { p_document_id: documentId, p_sha256: checksum })).error).toBeNull();
+    expect((await admin.rpc("finalize_client_document", { p_document_id: documentId, p_sha256: "0".repeat(64), p_actor_id: (await admin.auth.getUser()).data.user?.id })).error).not.toBeNull();
+    const concurrentValidation = await Promise.all([
+      admin.functions.invoke("validate-client-document", { body: { documentId } }),
+      admin.functions.invoke("validate-client-document", { body: { documentId } }),
+    ]);
+    expect(concurrentValidation.every(result => result.error === null)).toBe(true);
     const signedPath = await admin.rpc("authorize_client_document_download", { p_document_id: documentId }); expect(signedPath.data).toBe(objectPath);
     const signed = await admin.storage.from(PRIVATE_DOCUMENT_BUCKET).createSignedUrl(objectPath, 60, { download: true }); expect(signed.error).toBeNull(); expect(signed.data?.signedUrl).toBeTruthy();
     expect((await secondAdmin.rpc("authorize_client_document_download", { p_document_id: documentId })).error).not.toBeNull();

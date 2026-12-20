@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DOCUMENT_MAX_BYTES, documentSha256, validateDocumentFile } from "./document-validation";
+import { DOCUMENT_MAX_BYTES, documentMimeFromSignature, documentSha256, documentStorageMetadataMatches, validateDocumentFile } from "./document-validation";
 
 function file(name: string, type: string, bytes: number[], size = bytes.length) {
   return { name, type, size, arrayBuffer: async () => Uint8Array.from(bytes).buffer };
@@ -21,5 +21,21 @@ describe("private document validation", () => {
 
   it("computes a stable lowercase SHA-256 checksum", async () => {
     await expect(documentSha256({ arrayBuffer: async () => new TextEncoder().encode("abc").buffer })).resolves.toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+  });
+
+  it("fails closed for missing, truncated and mismatched signatures", () => {
+    expect(documentMimeFromSignature(new Uint8Array())).toBeNull();
+    expect(documentMimeFromSignature(new Uint8Array([0x89, 0x50, 0x4e]))).toBeNull();
+    expect(documentMimeFromSignature(new Uint8Array([0xff, 0xd8, 0xff]))).toBe("image/jpeg");
+    expect(documentMimeFromSignature(new TextEncoder().encode("%PDF-"))).toBe("application/pdf");
+    expect(documentMimeFromSignature(new TextEncoder().encode("<html>not a PDF"))).toBeNull();
+  });
+
+  it("fails closed for missing, malformed and mismatched Storage metadata", () => {
+    expect(documentStorageMetadataMatches(12, "application/pdf", null)).toBe(false);
+    expect(documentStorageMetadataMatches(12, "application/pdf", { size: "12x", mimetype: "application/pdf" })).toBe(false);
+    expect(documentStorageMetadataMatches(12, "application/pdf", { size: "13", mimetype: "application/pdf" })).toBe(false);
+    expect(documentStorageMetadataMatches(12, "application/pdf", { size: "12", mimetype: "image/png" })).toBe(false);
+    expect(documentStorageMetadataMatches(12, "application/pdf", { size: 12, mimetype: "application/pdf" })).toBe(true);
   });
 });

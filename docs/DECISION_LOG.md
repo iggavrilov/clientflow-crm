@@ -147,3 +147,17 @@
 - Store opaque object keys and keep uploaded file metadata separate from audit metadata. Lifecycle events and download authorization are recorded without filename, path, checksum, or file contents. Archive records and objects rather than exposing permanent delete.
 - Support only PDF/JPEG/PNG up to 25 MiB. Browser signature checks improve ordinary upload validation but can be bypassed by direct API callers. Server-side signature inspection and malware scanning are not implemented; do not use real sensitive files.
 - Keep migration `202612200005_phase06_private_documents.sql` local pending bucket/policy inventory, dry-run, exact development target verification, and separate remote approval. No production deployment or remote storage/database mutation is authorized by this implementation checkpoint.
+
+### Phase 06.1 preflight decision (2026-12-20)
+
+- Local checksum, baseline commit, and clean tree were verified. CLI 3.7.0 confirmed 001–004 applied and exactly 005 pending on the owner-confirmed development project; read-only dry-run listed only 005.
+- Remote read-only inventory found 25 public tables with RLS, no document objects, no Storage buckets/objects/policies, no name conflicts, and unchanged existing owner/AAL2 client and audit policies/function grants. No database or Storage mutation was performed.
+- **NO-GO:** Keep 005 unapplied until finalization verifies actual object size/MIME against the metadata reservation and interrupted-upload recovery is defined. Browser-signature bypass and malware scanning remain production gates. A changed migration needs a new checksum and repeat preflight before any later application approval.
+
+### Phase 06.2 private document validation and recovery (2026-12-20)
+
+- Finalization is restricted to `service_role`; a Supabase Edge Function validates the requester's JWT, AAL2, current administrator profile, object ownership/path and client association before it inspects actual bytes and calls the finalizer. This keeps the service key out of frontend code while preventing direct authenticated RPC calls from promoting arbitrary objects to available.
+- Enforce Storage metadata byte size and MIME equality plus actual PDF/JPEG/PNG signatures and server-computed SHA-256. These checks establish format consistency only; they do not detect malware.
+- Make reservations idempotent by owner and request UUID. Keep object uploads non-upsert; retry the same request and validate an already stored object after transport failure. Expire reservations after 24 hours; permit supported Storage API removal only for failed incomplete objects after a one-hour grace period. Keep accepted documents archive-only and non-deletable through client APIs.
+- The Edge Function buffers up to 25 MiB and uses WebCrypto; maximum-size runtime CPU/memory performance and upload/cleanup race need acceptance evidence. Keep real sensitive files prohibited and production readiness blocked pending malware strategy, retention, incident response, backups, and runtime validation.
+- Remote preflight could not be repeated in this session because the linked Supabase CLI profile lacks an access token. The local migration checksum changed; no remote database, Storage, or deployment mutation occurred. Explicit owner approval remains required after successful preflight.

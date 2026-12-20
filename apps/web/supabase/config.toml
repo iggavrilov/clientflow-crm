@@ -31,3 +31,6 @@ enabled = true
 [auth.mfa.totp]
 enroll_enabled = true
 verify_enabled = true
+
+[functions.validate-client-document]
+verify_jwt = true
