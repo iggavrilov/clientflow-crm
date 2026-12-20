@@ -22,6 +22,10 @@ Use synthetic records only. Never commit `.env` files, exports, backups, uploade
 
 Phase 05 financial migrations are applied to the development project only. Financial records use exact decimal/minor-unit arithmetic, remain currency-separated, and require administrator AAL2 for writes. The feature does not provide payment processing, tax compliance, or production readiness. See [database design](docs/DATABASE_DESIGN.md) and [test strategy](docs/TEST_STRATEGY.md).
 
+## Phase 06 document work
+
+The client Files tab now has a local implementation draft for private PDF/JPEG/PNG documents. Its database/storage migration and live acceptance remain pending; use synthetic files only. Browser-side signature checks are not a security scanner. See [security](docs/SECURITY.md), [privacy](docs/PRIVACY.md), and [test strategy](docs/TEST_STRATEGY.md).
+
 ## License
 
 No license has been selected. Do not assume reuse rights until one is added.

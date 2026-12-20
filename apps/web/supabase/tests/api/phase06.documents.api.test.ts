@@ -1,0 +1,97 @@
+import { createHmac } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { loadEnv } from "vite";
+import { PRIVATE_DOCUMENT_BUCKET } from "../../../src/features/documents/documents-api";
+
+const env = loadEnv("test", process.cwd(), "SUPABASE_TEST_");
+const config = {
+  url: process.env.SUPABASE_TEST_URL ?? env.SUPABASE_TEST_URL,
+  key: process.env.SUPABASE_TEST_PUBLISHABLE_KEY ?? env.SUPABASE_TEST_PUBLISHABLE_KEY,
+  adminEmail: process.env.SUPABASE_TEST_ADMIN_EMAIL ?? env.SUPABASE_TEST_ADMIN_EMAIL,
+  adminPassword: process.env.SUPABASE_TEST_ADMIN_PASSWORD ?? env.SUPABASE_TEST_ADMIN_PASSWORD,
+  adminTotp: process.env.SUPABASE_TEST_ADMIN_TOTP_SECRET ?? env.SUPABASE_TEST_ADMIN_TOTP_SECRET,
+  adminFactor: process.env.SUPABASE_TEST_ADMIN_TOTP_FACTOR_ID ?? env.SUPABASE_TEST_ADMIN_TOTP_FACTOR_ID,
+  secondEmail: process.env.SUPABASE_TEST_SECOND_ADMIN_EMAIL ?? env.SUPABASE_TEST_SECOND_ADMIN_EMAIL,
+  secondPassword: process.env.SUPABASE_TEST_SECOND_ADMIN_PASSWORD ?? env.SUPABASE_TEST_SECOND_ADMIN_PASSWORD,
+  secondTotp: process.env.SUPABASE_TEST_SECOND_ADMIN_TOTP_SECRET ?? env.SUPABASE_TEST_SECOND_ADMIN_TOTP_SECRET,
+  secondFactor: process.env.SUPABASE_TEST_SECOND_ADMIN_TOTP_FACTOR_ID ?? env.SUPABASE_TEST_SECOND_ADMIN_TOTP_FACTOR_ID,
+  nonAdminEmail: process.env.SUPABASE_TEST_NONADMIN_EMAIL ?? env.SUPABASE_TEST_NONADMIN_EMAIL,
+  nonAdminPassword: process.env.SUPABASE_TEST_NONADMIN_PASSWORD ?? env.SUPABASE_TEST_NONADMIN_PASSWORD,
+  clientId: process.env.SUPABASE_TEST_FINANCE_CLIENT_ID ?? env.SUPABASE_TEST_FINANCE_CLIENT_ID,
+  foreignClientId: process.env.SUPABASE_TEST_FOREIGN_CLIENT_ID ?? env.SUPABASE_TEST_FOREIGN_CLIENT_ID,
+};
+const missing = Object.entries(config).filter(([, value]) => !value).map(([name]) => name);
+function makeClient() {
+  if (missing.length) throw new Error(`Phase 06 document API suite requires local synthetic settings: ${missing.join(", ")}`);
+  const url = new URL(config.url!);
+  if (url.hostname !== "eoqmuzqqjwxdnhyewaba.supabase.co" || !config.key!.startsWith("sb_publishable_")) throw new Error("Document API tests are restricted to archiveflow-dev publishable-key configuration.");
+  return createClient(config.url!, config.key!, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, global: { fetch: (input, init) => {
+    const requestUrl = new URL(typeof input === "string" || input instanceof URL ? input.toString() : input.url);
+    if (requestUrl.origin !== url.origin) throw new Error("Blocked request outside archiveflow-dev.");
+    return fetch(input, init);
+  } } });
+}
+function totp(secret: string) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"; let bits = "";
+  for (const character of secret.toUpperCase().replace(/[=\s-]/g, "")) bits += alphabet.indexOf(character).toString(2).padStart(5, "0");
+  const bytes: number[] = []; for (let index = 0; index + 8 <= bits.length; index += 8) bytes.push(Number.parseInt(bits.slice(index, index + 8), 2));
+  const counter = Buffer.alloc(8); counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  const digest = createHmac("sha1", Buffer.from(bytes)).update(counter).digest(); const offset = digest[digest.length - 1]! & 15;
+  return String((digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+async function authenticateAal2(client: SupabaseClient, secret: string, factorId: string) {
+  const challenge = await client.auth.mfa.challenge({ factorId }); if (challenge.error) throw challenge.error;
+  const verification = await client.auth.mfa.verify({ factorId, challengeId: challenge.data.id, code: totp(secret) }); if (verification.error) throw verification.error;
+  expect((await client.auth.mfa.getAuthenticatorAssuranceLevel()).data.currentLevel).toBe("aal2");
+}
+
+describe("Phase 06 private document storage and authorization", () => {
+  let admin: SupabaseClient; let secondAdmin: SupabaseClient; let nonAdmin: SupabaseClient; let documentId = ""; let objectPath = "";
+  beforeAll(async () => {
+    admin = makeClient(); secondAdmin = makeClient(); nonAdmin = makeClient();
+    const login = await admin.auth.signInWithPassword({ email: config.adminEmail!, password: config.adminPassword! }); if (login.error) throw login.error;
+    await authenticateAal2(admin, config.adminTotp!, config.adminFactor!);
+    const secondLogin = await secondAdmin.auth.signInWithPassword({ email: config.secondEmail!, password: config.secondPassword! }); if (secondLogin.error) throw secondLogin.error;
+    await authenticateAal2(secondAdmin, config.secondTotp!, config.secondFactor!);
+    const userLogin = await nonAdmin.auth.signInWithPassword({ email: config.nonAdminEmail!, password: config.nonAdminPassword! }); if (userLogin.error) throw userLogin.error;
+  });
+
+  it("enforces owner/AAL2 access, private upload, signed retrieval, audit, archive and no-delete behavior", async () => {
+    const anonymous = makeClient();
+    expect((await anonymous.from("client_documents").select("id")).error).not.toBeNull();
+    expect((await anonymous.storage.from(PRIVATE_DOCUMENT_BUCKET).list()).error).not.toBeNull();
+    expect((await nonAdmin.from("client_documents").select("id")).data).toEqual([]);
+    expect((await nonAdmin.rpc("reserve_client_document", { p_client_id: config.foreignClientId, p_category: "other", p_original_filename: "synthetic.pdf", p_content_type: "application/pdf", p_byte_size: 20 })).error).not.toBeNull();
+    expect((await secondAdmin.from("client_documents").select("id")).data).toEqual([]);
+
+    await admin.auth.signOut();
+    const aal1 = await admin.auth.signInWithPassword({ email: config.adminEmail!, password: config.adminPassword! }); if (aal1.error) throw aal1.error;
+    expect((await admin.from("client_documents").select("id")).data).toEqual([]);
+    expect((await admin.rpc("reserve_client_document", { p_client_id: config.clientId, p_category: "other", p_original_filename: "synthetic.pdf", p_content_type: "application/pdf", p_byte_size: 20 })).error).not.toBeNull();
+    await authenticateAal2(admin, config.adminTotp!, config.adminFactor!);
+
+    const reserved = await admin.rpc("reserve_client_document", { p_client_id: config.clientId, p_category: "civil_record", p_original_filename: "SYNTHETIC_PHASE06_RECORD.pdf", p_content_type: "application/pdf", p_byte_size: 25 });
+    expect(reserved.error).toBeNull(); documentId = reserved.data[0].document_id; objectPath = reserved.data[0].storage_path;
+    expect((await admin.from("client_documents").insert({ owner_id: (await admin.auth.getUser()).data.user?.id, client_id: config.clientId, category: "other", original_filename: "fake.pdf", content_type: "application/pdf", byte_size: 20, storage_path: "fake/path" })).error).not.toBeNull();
+    expect((await secondAdmin.rpc("authorize_client_document_download", { p_document_id: documentId })).error).not.toBeNull();
+    const pdf = new Blob(["%PDF-1.7\n% SYNTHETIC TEST DOCUMENT\n%%EOF\n"], { type: "application/pdf" });
+    expect((await admin.storage.from(PRIVATE_DOCUMENT_BUCKET).upload(objectPath, pdf, { contentType: "application/pdf", upsert: false })).error).toBeNull();
+    const checksum = Buffer.from(await crypto.subtle.digest("SHA-256", await pdf.arrayBuffer())).toString("hex");
+    expect((await admin.rpc("finalize_client_document", { p_document_id: documentId, p_sha256: checksum })).error).toBeNull();
+    const signedPath = await admin.rpc("authorize_client_document_download", { p_document_id: documentId }); expect(signedPath.data).toBe(objectPath);
+    const signed = await admin.storage.from(PRIVATE_DOCUMENT_BUCKET).createSignedUrl(objectPath, 60, { download: true }); expect(signed.error).toBeNull(); expect(signed.data?.signedUrl).toBeTruthy();
+    expect((await secondAdmin.rpc("authorize_client_document_download", { p_document_id: documentId })).error).not.toBeNull();
+    expect((await admin.from("client_documents").update({ status: "failed" }).eq("id", documentId)).error).not.toBeNull();
+    expect((await admin.from("client_documents").delete().eq("id", documentId)).error).not.toBeNull();
+    expect((await admin.storage.from(PRIVATE_DOCUMENT_BUCKET).remove([objectPath])).error).not.toBeNull();
+    const audit = await admin.from("audit_events").select("action,metadata").eq("target_type", "client_document").eq("target_id", documentId);
+    expect(audit.error).toBeNull(); expect(audit.data?.some(row => row.action === "download_authorized")).toBe(true);
+    expect(JSON.stringify(audit.data)).not.toContain("SYNTHETIC_PHASE06_RECORD.pdf");
+    expect((await admin.rpc("archive_client_document", { p_document_id: documentId })).error).toBeNull();
+    expect((await admin.rpc("authorize_client_document_download", { p_document_id: documentId })).error).not.toBeNull();
+    expect((await admin.from("client_documents").select("status").eq("id", documentId).single()).data?.status).toBe("archived");
+  }, 90_000);
+
+  afterAll(async () => { await Promise.all([admin?.auth.signOut(), secondAdmin?.auth.signOut(), nonAdmin?.auth.signOut()]); });
+});

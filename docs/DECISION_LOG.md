@@ -140,3 +140,10 @@
 - Owner approved retrying corrected migration 003 with SHA-256 `5B88FFC389F8EC6F0CD2A7C6A6215B5203077770FFF742C02F87D168D796D179`; it applied successfully to archiveflow-dev after rollback of the first syntax-failing attempt. Migration 004 was applied only after 003 passed verification (SHA-256 `48A489B3BFCCB7D0B5664A39EFB5913345536CE824340F92EA04A72E6A33FAC3`).
 - Post-migration catalog and synthetic API security checks passed without expanding table grants or weakening owner/AAL2 policies. Existing financial amounts were not rewritten as successful outcomes. Finance UI numeric reads now use text casts to avoid lossy JavaScript number conversion.
 - Final live acceptance and explicit partial coverage are recorded in `TEST_STRATEGY.md`. pgTAP, owner-specific MFA/recovery, and production security acceptance remain outstanding. Phase 06 stays gated; this decision does not grant production readiness.
+
+## 2026-12-20 — Phase 06 private document lifecycle
+
+- Follow the next unimplemented P0 in the approved roadmap and implement the client Files tab using private Supabase Storage, owner-bound metadata, AAL2-gated database/storage policies, and short-lived signed downloads.
+- Store opaque object keys and keep uploaded file metadata separate from audit metadata. Lifecycle events and download authorization are recorded without filename, path, checksum, or file contents. Archive records and objects rather than exposing permanent delete.
+- Support only PDF/JPEG/PNG up to 25 MiB. Browser signature checks improve ordinary upload validation but can be bypassed by direct API callers. Server-side signature inspection and malware scanning are not implemented; do not use real sensitive files.
+- Keep migration `202612200005_phase06_private_documents.sql` local pending bucket/policy inventory, dry-run, exact development target verification, and separate remote approval. No production deployment or remote storage/database mutation is authorized by this implementation checkpoint.

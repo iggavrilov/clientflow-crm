@@ -19,3 +19,5 @@ Free managed tiers do not provide a sufficient assumption of durable recovery. S
 5. Repoint only after authorization and restore review; preserve compromised environment for investigation as appropriate.
 
 Document RPO/RTO with the owner before production. Practice provider migration using standard Postgres dumps and object manifests. A no-cost destination is not guaranteed: storage, bandwidth, encryption, and manual effort may create future costs.
+
+Phase 06 adds a private document bucket only in the local migration draft. Before a remote apply or any production use, define an encrypted object export and checksum manifest, include archived objects and metadata, and test restore of both rows and files with RLS/signed-link checks. No remote bucket has been created for Phase 06.

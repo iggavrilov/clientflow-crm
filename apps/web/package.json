@@ -16,7 +16,8 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test --config playwright.ui.config.ts",
     "test:e2e:security": "playwright test --config playwright.auth.config.ts",
-    "test:e2e:finance": "playwright test --config playwright.finance.config.ts"
+    "test:e2e:finance": "playwright test --config playwright.finance.config.ts",
+    "test:e2e:documents": "playwright test --config playwright.documents.config.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.90.1",

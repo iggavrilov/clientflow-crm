@@ -12,10 +12,14 @@ flowchart LR
   Edge --> SPA[React + Vite SPA]
   SPA --> Auth[Supabase Auth]
   SPA -->|anon key + user JWT, RLS enforced| DB[(Supabase Postgres + RLS)]
-  SPA -->|future authorized signed URL| Store[Private object storage]
+  SPA -->|user JWT + short-lived authorized signed URL| Store[Private object storage]
   Demo[Public demo app] --> DemoDB[(Separate synthetic DB)]
   Demo -. no trust or shared secrets .-> DB
 ```
+
+## Phase 06 private document flow
+
+The client Files tab uses the browser's authenticated Supabase client only. A narrow postgres-owned RPC reserves metadata after administrator/AAL2 and client-owner checks. The file is uploaded under an opaque owner/document key to the private `archiveflow-private-documents` bucket; the `storage.objects` policies require both AAL2 and a matching owner-scoped metadata row. A finalization RPC checks the uploaded object before making it visible. Download first records an audited authorization, then the browser requests a one-minute signed link. Archive changes metadata access state without deleting the object. No service-role key or public bucket is used. This design still lacks a server-side malware scanner and byte-signature validation; browser signature checks do not protect against a direct API client.
 
 ## Data flow
 

@@ -13,13 +13,13 @@ Owner-only CRM with clients/contacts, lead history, orders/stages, institution d
 | P0 | Auth/session and owner provisioning | MFA and unauthorized access tests |
 | P0 | Authentication acceptance | Synthetic TOTP/AAL2, API isolation, persisted session, logout and protected routes pass; owner-account AAL2 and recovery delivery remain separate checks |
 | P0 | Client/contact/lead lifecycle | Phase 03.1 development acceptance passed; owner-specific MFA/recovery and production review remain open |
-| P0 | Client-centric case workspace | Phase 04 migration applied to archiveflow-dev; restore defect requires approved correction before acceptance |
-| P0 | Client service items, stage workflows, institution/service directories | Additive schema and synthetic pgTAP/PostgREST acceptance after migration approval |
-| P0 | Exact ledger calculations | currency/refund/rounding test matrix |
-| P0 | Private file lifecycle | authorized download and bypass denial tests |
+| P0 | Client-centric case workspace | Phase 04 development acceptance passed; owner-specific MFA/recovery and production review remain open |
+| P0 | Client service items, stage workflows, institution/service directories | Phase 04.1 migration and synthetic API/browser acceptance passed; pgTAP remains blocked |
+| P0 | Exact ledger calculations | Phase 05.1 development acceptance passed with the partial scenarios listed in `TEST_STRATEGY.md` |
+| P0 | Private file lifecycle | Phase 06 local UI/schema/API/browser work prepared; remote migration, API and browser acceptance pending |
 | P1 | Dashboard/reporting and localization | responsive, locale, accessibility evidence |
 | P1 | Client-centric dashboard and primary navigation | implemented locally; verify live queries after migration approval |
-| P1 | Files, finance, family tree and advanced service editing | design only or partial metadata until a separately approved phase |
+| P1 | Files and family tree | Files in Phase 06; family relationship model remains future scope |
 | P1 | Implement remaining CRM modules | tasks, reports and backup/export remain future work |
 | P1 | Encrypted export/restore | isolated restore drill and checksums |
 | P2 | Synthetic public demo | independent env and isolation proof |
@@ -33,11 +33,17 @@ Owner-only CRM with clients/contacts, lead history, orders/stages, institution d
 4. Phase 02.4/02.7 reviewed schema application and database catalog security verification (completed for `archiveflow-dev`).
 5. Phase 02.8 synthetic authentication and API security acceptance completed; pgTAP remains blocked by unavailable Docker, and owner-account current AAL2/recovery remain unverified.
 6. Phase 03 clients and incoming requests (development migration, synthetic API, authenticated browser, accessibility, and requested viewport checks passed).
-7. Phase 04 client-centric case management (local UI implemented; approved migration applied to archiveflow-dev; authenticated acceptance found a client restore defect; corrective migration and further acceptance pending separate approval).
-8. Future approved work: private files, financial ledger, family relationships, tasks, reporting, export/recovery, and production readiness review.
-9. Website intake remains a separate integration decision; current public website and Formspree configuration are unchanged.
+7. Phase 04 client-centric case management (development migration, synthetic security/API, and authenticated browser acceptance passed; pgTAP remains blocked).
+8. Phase 05 client-centric financial management (approved migrations applied and development acceptance passed with documented partial coverage).
+9. Phase 06 private client documents (local implementation and migration prepared; live database/storage and acceptance checkpoint pending).
+10. Future approved work: family relationships, tasks, reporting, export/recovery, and production readiness review.
+11. Website intake remains a separate integration decision; current public website and Formspree configuration are unchanged.
 
 Future scope includes configurable workflows/currencies, advanced reporting, optional R2, notification automation, import/export, and website ingestion. Dependencies between milestones remain subject to architecture spike and cost review.
+
+### Phase 06 scope (2026-12-20)
+
+Following the approved roadmap's next unimplemented P0, Phase 06 implements private client document lifecycle in the existing Files tab. Scope is metadata, private upload/download, short-lived signed links, archive-only retention, and owner/AAL2 authorization. The migration is prepared locally only; remote database/storage application requires target and storage-policy preflight and separate approval. Server-side malware scanning/signature inspection, production retention/legal decisions, independent backups, and recovery drills remain gates before real documents.
 
 ## Phase 04 local implementation status (2026-12-20)
 
@@ -69,15 +75,15 @@ The approved Phase 04 migration is live in `archiveflow-dev`; post-migration cat
 
 - Implemented the client workspace Finance tab, exact currency-separated calculations, service fees/conditions, planned government fees, expense records, receipts/refunds, allocations, corrections, conversion snapshots, financial history, client statement printing/CSV, and owner-scoped dashboard metrics locally.
 - Prepared additive migration `202612200003_phase05_financial_management.sql`. It is not applied to archiveflow-dev. The migration-dependent API/browser checks and pgTAP evidence remain pending. pgTAP requires a local Supabase stack/Docker, which is unavailable and prohibited.
-- Production readiness remains unapproved. Phase 05.1 requires explicit separate migration approval. Phase 06 must not begin without explicit approval.
+- Historical Phase 04 checkpoint; superseded by the Phase 05.1 final acceptance and Phase 06 scope records below.
 
 ### Phase 05.1 pre-application checkpoint (superseded by final status below)
 
 - Confirmed the approved `202612200003_phase05_financial_management.sql` file and SHA-256 locally. Remote preflight is blocked because the pinned CLI cannot find a private Supabase access token in its local authenticated profile; no remote migration command mutated the database.
 - Prepared a separate, unapproved service-outcome correction because `completed` alone must not trigger a success fee. It is kept outside `supabase/migrations` so the approved migration dry run still has exactly one candidate. No existing completed rows are to be inferred as successful.
 - The Finance UI/API now presents explicit service outcome separately and asks for confirmation before refund attempts, showing allocated and currently refundable amounts. Database protections remain unverified until separate migration approval/application and live synthetic tests.
-- Local typecheck, lint, unit tests, build and applicable browser checks are reported in the final checkpoint. API/remote catalog and pgTAP status remain blocked/not run as stated there. Phase 06 remains gated.
+- This pre-application checkpoint is superseded by the Phase 05.1 final acceptance below; the owner subsequently approved Phase 06 local development.
 
 ### Phase 05.1 final acceptance status (2026-12-20)
 
-Both approved financial migrations, `202612200003_phase05_financial_management.sql` and `202612200004_phase05_service_outcomes.sql`, are applied to `archiveflow-dev` (`eoqmuzqqjwxdnhyewaba`) and the remote dry run is up to date. The 003 syntax correction was approved and checksum-verified after the first transaction rolled back cleanly. Post-migration catalog and synthetic API security suites passed. Finance authenticated browser acceptance covers synthetic MFA, read views, safe CSV, explicit outcome control, confirmation UX, axe, and target viewports; not every financial write dialog was exercised in-browser. pgTAP remains blocked without Docker. Owner MFA/recovery and production security acceptance remain outstanding. Phase 05.1 is development-accepted with documented partial coverage; Phase 06 is not started and still requires explicit approval.
+Both approved financial migrations, `202612200003_phase05_financial_management.sql` and `202612200004_phase05_service_outcomes.sql`, are applied to `archiveflow-dev` (`eoqmuzqqjwxdnhyewaba`) and the remote dry run is up to date. The 003 syntax correction was approved and checksum-verified after the first transaction rolled back cleanly. Post-migration catalog and synthetic API security suites passed. Finance authenticated browser acceptance covers synthetic MFA, read views, safe CSV, explicit outcome control, confirmation UX, axe, and target viewports; not every financial write dialog was exercised in-browser. pgTAP remains blocked without Docker. Owner MFA/recovery and production security acceptance remain outstanding. Phase 05.1 is development-accepted with documented partial coverage; Phase 06 local development has since been approved, while remote migration/storage acceptance remains pending.

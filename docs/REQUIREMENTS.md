@@ -67,8 +67,17 @@ The owner approved this single migration for `archiveflow-dev`; it was applied a
 - The current local development result does not establish production readiness.
 # Phase 05 — client financial management
 
-The client workspace Finance tab provides service-level agreed fees and conditions, planned government fees, actual expenses, receipts/refunds, allocations, explicit conversion records, currency-separated summaries, immutable financial history, and a client statement with print and CSV export. Owner-authorized write RPCs require administrator AAL2. Currency choices are MDL, EUR, USD, RUB, and RON. The migration is local and unapplied pending Phase 05.1 approval.
+The client workspace Finance tab provides service-level agreed fees and conditions, planned government fees, actual expenses, receipts/refunds, allocations, explicit conversion records, currency-separated summaries, immutable financial history, and a client statement with print and CSV export. Owner-authorized write RPCs require administrator AAL2. Currency choices are MDL, EUR, USD, RUB, and RON. The approved migrations are applied to archiveflow-dev only; see the Phase 05.1 acceptance record.
 
 The system must distinguish planned, incurred, due, paid, refunded, allocated, unallocated, future conditional, and cancelled amounts. Service workflow completion must remain distinct from the service’s actual result; a success-conditioned fee is not due until an administrator records a successful outcome. A partial outcome requires an explicit owner decision and agreed amount. It must reject cross-owner relationships, over-allocation, currency-mismatched allocation, direct ledger mutation, audit/history tampering, and deleting finalized financial records. It must not perform bank integration, payment processing, automatic FX, tax accounting, or cloud receipt uploads.
 
-Phase 05.1 status: the two approved additive migrations are applied to `archiveflow-dev` only. Synthetic API and finance browser acceptance passed with the limits listed in `TEST_STRATEGY.md`; pgTAP and owner-specific MFA/recovery checks remain outstanding. This development acceptance is not production approval, and Phase 06 remains gated on explicit owner approval.
+Phase 05.1 status: the two approved additive migrations are applied to `archiveflow-dev` only. Synthetic API and finance browser acceptance passed with the limits listed in `TEST_STRATEGY.md`; pgTAP and owner-specific MFA/recovery checks remain outstanding. This development acceptance is not production approval. The owner has now approved Phase 06 local development; its remote migration/storage acceptance remains pending.
+
+## Phase 06: private client documents
+
+- Implement the client Files tab using private Supabase Storage and owner-scoped document metadata. Keep all reads and mutations behind administrator AAL2, Postgres RLS, and bucket-object RLS.
+- Allow PDF, JPEG, and PNG files up to 25 MiB, store opaque object paths, retain original filename/category/size/SHA-256 metadata, and never create public URLs.
+- Provide upload, authorized one-minute signed download, archive, loading/empty/error/success states, and a responsive accessible list. Archived files remain private and retained. Permanent deletion is not exposed.
+- Validate extension, declared MIME, and file signature in the client and enforce extension/MIME/size policy again in database/storage controls where possible. Client checks can be bypassed by a direct API client; malware scanning and server-side byte inspection are not yet implemented, so real sensitive files remain prohibited.
+- Record document lifecycle and download authorization in the protected audit log without filename, object path, checksum, or document contents in audit metadata.
+- Keep migration `202612200005_phase06_private_documents.sql` local until its exact remote target, bucket/policy inventory, conflicts, dry run, and security review are verified and separately approved.
