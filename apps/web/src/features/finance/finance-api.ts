@@ -18,14 +18,14 @@ function check(error: { message: string } | null) { if (error) { console.error("
 export async function getFinanceBundle(clientId: string): Promise<FinanceBundle> {
   const client = await db().from("clients").select("preferred_settlement_currency").eq("id", clientId).single(); check(client.error);
   const [obligations, expenses, payments, allocations, adjustments, conversions, events, services] = await Promise.all([
-    db().from("client_financial_obligations").select("*").eq("client_id", clientId).order("created_at"),
-    db().from("client_financial_expenses").select("*").eq("client_id", clientId).order("expense_date", { ascending: false }),
-    db().from("client_financial_payments").select("*,client_financial_payment_allocations(amount,obligation_id)").eq("client_id", clientId).order("payment_date", { ascending: false }),
-    db().from("client_financial_payment_allocations").select("id,payment_id,obligation_id,amount").eq("client_id", clientId),
-    db().from("client_financial_obligation_adjustments").select("obligation_id,amount_delta,reason").eq("client_id", clientId),
-    db().from("client_currency_conversions").select("*").eq("client_id", clientId).order("rate_date", { ascending: false }),
+    db().from("client_financial_obligations").select("id,service_item_id,expense_id,kind,description,amount::text,currency,payment_condition,status,due_on,client_financial_obligation_adjustments(amount_delta::text)").eq("client_id", clientId).order("created_at"),
+    db().from("client_financial_expenses").select("id,service_item_id,category,description,amount::text,currency,expense_date,paid_at,institution_or_recipient,payer,reimbursement_required,included_in_service_price,status,internal_notes,receipt_reference").eq("client_id", clientId).order("expense_date", { ascending: false }),
+    db().from("client_financial_payments").select("id,direction,payment_type,amount::text,currency,payment_date,payment_method,transaction_reference,reverses_payment_id,client_financial_payment_allocations(amount::text,obligation_id)").eq("client_id", clientId).order("payment_date", { ascending: false }),
+    db().from("client_financial_payment_allocations").select("id,payment_id,obligation_id,amount::text").eq("client_id", clientId),
+    db().from("client_financial_obligation_adjustments").select("obligation_id,amount_delta::text,reason").eq("client_id", clientId),
+    db().from("client_currency_conversions").select("id,source_currency,target_currency,source_amount::text,exchange_rate::text,rate_direction,converted_amount::text,rate_date,rate_source").eq("client_id", clientId).order("rate_date", { ascending: false }),
     db().from("client_financial_history").select("id,event_type,metadata,created_at").eq("client_id", clientId).order("created_at", { ascending: false }).limit(100),
-    db().from("client_service_items").select("id,item_reference,title,status,financial_outcome,partial_agreed_amount,agreed_fee_amount,fee_currency,payment_condition,payment_condition_details,fee_due_on,planned_government_fee,planned_government_fee_currency,government_fee_included_in_price").eq("client_id", clientId).order("item_reference"),
+    db().from("client_service_items").select("id,item_reference,title,status,financial_outcome,partial_agreed_amount::text,agreed_fee_amount::text,fee_currency,payment_condition,payment_condition_details,fee_due_on,planned_government_fee::text,planned_government_fee_currency,government_fee_included_in_price").eq("client_id", clientId).order("item_reference"),
   ]);
   [obligations, expenses, payments, allocations, adjustments, conversions, events, services].forEach(row => check(row.error));
   const today=businessDate();
@@ -41,11 +41,11 @@ export async function getFinanceDashboardSummary(month: string) {
   const monthEndDay=new Date(year!,monthNumber!,0).getDate();
   const endOfMonth=`${month}-${String(monthEndDay).padStart(2,"0")}`;
   const [obligations,adjustments,allocations,payments,expenses]=await Promise.all([
-    dbClient.from("client_financial_obligations").select("id,client_id,kind,amount,currency,status,due_on"),
-    dbClient.from("client_financial_obligation_adjustments").select("obligation_id,amount_delta"),
-    dbClient.from("client_financial_payment_allocations").select("payment_id,obligation_id,amount"),
-    dbClient.from("client_financial_payments").select("id,amount,currency,direction,payment_date"),
-    dbClient.from("client_financial_expenses").select("amount,currency,payer,status,category,expense_date"),
+    dbClient.from("client_financial_obligations").select("id,client_id,kind,amount::text,currency,status,due_on"),
+    dbClient.from("client_financial_obligation_adjustments").select("obligation_id,amount_delta::text"),
+    dbClient.from("client_financial_payment_allocations").select("payment_id,obligation_id,amount::text"),
+    dbClient.from("client_financial_payments").select("id,amount::text,currency,direction,payment_date"),
+    dbClient.from("client_financial_expenses").select("amount::text,currency,payer,status,category,expense_date"),
   ]);
   [obligations,adjustments,allocations,payments,expenses].forEach(result=>check(result.error));
   const obligationRows=((obligations.data??[]) as {id:string;client_id:string;kind:"service_fee"|"expense_reimbursement";amount:string;currency:Currency;status:"future"|"due"|"cancelled";due_on:string|null}[]).map(row=>row.status==="future"&&row.due_on!==null&&row.due_on<=today?{...row,status:"due" as const}:row);

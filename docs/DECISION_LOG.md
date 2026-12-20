@@ -124,13 +124,19 @@
 - Treat an agreed service fee as due according to its stored condition: advance immediately, success only after a completed service, specified date when reached, and custom conditions only after an explicit status change. Never auto-charge a cancelled/unsuccessful case.
 - Keep audit and financial history database-generated and append-only. Correct through adjustments, status events, allocation changes with reasons, and refunds. Refund only the unallocated portion until the corresponding allocation is released.
 - Serialize allocation requests by locking the payment and obligation rows. Keep direct Data API writes disabled and use narrow authenticated RPC grants with admin/AAL2 checks.
-- The additive migration remains local and unapplied. Its remote history/dry-run/security review and synthetic functional acceptance belong to separately approved Phase 05.1. Phase 06 remains gated.
+- At the initial Phase 05 planning checkpoint, the additive migration was local and unapplied. This status was superseded by the final Phase 05.1 record below after owner-approved migration and acceptance work.
 
 ## 2026-12-20 — Phase 05 service financial outcome
 
 - Keep workflow completion distinct from success. `completed` describes process status and must not alone make an after-success fee due.
 - Require an explicit owner result among pending, successful, partial, no document found, official negative response, or cancelled/discontinued. Partial stays future until the owner records the agreed amount with an auditable adjustment and reasoned due decision. Government fees and reimbursements remain independent of the professional success fee.
 - Do not reinterpret legacy completed service rows as successful. Preserve existing principal and payment history; gate legacy unallocated after-success obligations pending explicit outcome.
-- A separate additive correction is prepared outside Supabase CLI migration discovery. Applying it requires a separate explicit approval. No remote migration was applied during this checkpoint because private CLI authentication was unavailable.
+- At the initial outcome-design checkpoint, a separate correction was prepared outside migration discovery while CLI authentication was unavailable. This status was superseded by the approved application and verification recorded below.
 - Refund confirmation must disclose allocated and refundable balances, require explicit user confirmation, and never silently release allocations. Database locking/over-refund behavior requires live synthetic acceptance.
-- The first owner-approved Phase 05.1 push attempt failed at the conversion RPC with a PostgreSQL CASE-expression syntax error. Read-only inspection confirmed rollback: migration 003 remains pending, with zero Phase 05 financial tables or functions. A local parentheses fix is prepared; its new SHA-256 requires explicit approval before retry. Migration 004 remains unapplied until corrected 003 is applied and verified.
+- The first owner-approved Phase 05.1 push attempt failed transactionally at a conversion RPC CASE expression; this was then corrected and approved. Read-only inspection after failure confirmed rollback with zero Phase 05 financial objects. The corrected 003 and dependent 004 were later applied and verified as detailed in the final record below.
+
+### Final Phase 05.1 decision and applied state (2026-12-20)
+
+- Owner approved retrying corrected migration 003 with SHA-256 `5B88FFC389F8EC6F0CD2A7C6A6215B5203077770FFF742C02F87D168D796D179`; it applied successfully to archiveflow-dev after rollback of the first syntax-failing attempt. Migration 004 was applied only after 003 passed verification (SHA-256 `48A489B3BFCCB7D0B5664A39EFB5913345536CE824340F92EA04A72E6A33FAC3`).
+- Post-migration catalog and synthetic API security checks passed without expanding table grants or weakening owner/AAL2 policies. Existing financial amounts were not rewritten as successful outcomes. Finance UI numeric reads now use text casts to avoid lossy JavaScript number conversion.
+- Final live acceptance and explicit partial coverage are recorded in `TEST_STRATEGY.md`. pgTAP, owner-specific MFA/recovery, and production security acceptance remain outstanding. Phase 06 stays gated; this decision does not grant production readiness.

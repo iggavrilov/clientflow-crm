@@ -71,9 +71,13 @@ The approved Phase 04 migration is live in `archiveflow-dev`; post-migration cat
 - Prepared additive migration `202612200003_phase05_financial_management.sql`. It is not applied to archiveflow-dev. The migration-dependent API/browser checks and pgTAP evidence remain pending. pgTAP requires a local Supabase stack/Docker, which is unavailable and prohibited.
 - Production readiness remains unapproved. Phase 05.1 requires explicit separate migration approval. Phase 06 must not begin without explicit approval.
 
-### Phase 05.1 checkpoint (2026-12-20)
+### Phase 05.1 pre-application checkpoint (superseded by final status below)
 
 - Confirmed the approved `202612200003_phase05_financial_management.sql` file and SHA-256 locally. Remote preflight is blocked because the pinned CLI cannot find a private Supabase access token in its local authenticated profile; no remote migration command mutated the database.
 - Prepared a separate, unapproved service-outcome correction because `completed` alone must not trigger a success fee. It is kept outside `supabase/migrations` so the approved migration dry run still has exactly one candidate. No existing completed rows are to be inferred as successful.
 - The Finance UI/API now presents explicit service outcome separately and asks for confirmation before refund attempts, showing allocated and currently refundable amounts. Database protections remain unverified until separate migration approval/application and live synthetic tests.
 - Local typecheck, lint, unit tests, build and applicable browser checks are reported in the final checkpoint. API/remote catalog and pgTAP status remain blocked/not run as stated there. Phase 06 remains gated.
+
+### Phase 05.1 final acceptance status (2026-12-20)
+
+Both approved financial migrations, `202612200003_phase05_financial_management.sql` and `202612200004_phase05_service_outcomes.sql`, are applied to `archiveflow-dev` (`eoqmuzqqjwxdnhyewaba`) and the remote dry run is up to date. The 003 syntax correction was approved and checksum-verified after the first transaction rolled back cleanly. Post-migration catalog and synthetic API security suites passed. Finance authenticated browser acceptance covers synthetic MFA, read views, safe CSV, explicit outcome control, confirmation UX, axe, and target viewports; not every financial write dialog was exercised in-browser. pgTAP remains blocked without Docker. Owner MFA/recovery and production security acceptance remain outstanding. Phase 05.1 is development-accepted with documented partial coverage; Phase 06 is not started and still requires explicit approval.

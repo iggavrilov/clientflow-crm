@@ -4,7 +4,7 @@ Local foundation for a private archival research CRM and an isolated synthetic-d
 
 ## Status
 
-Phase 03 client and incoming-request workflows and Phase 04 client workspace are accepted for development on `archiveflow-dev`. The three approved Phase 04 migrations are applied, and synthetic API/security and authenticated browser acceptance passed. Files, Finance, and Family Tree remain planned surfaces. Production readiness is not approved. See [requirements](docs/REQUIREMENTS.md), [database design](docs/DATABASE_DESIGN.md), [security](docs/SECURITY.md), [test strategy](docs/TEST_STRATEGY.md), and [roadmap](docs/ROADMAP.md).
+Phase 03 client and incoming-request workflows, Phase 04 client workspace, and Phase 05 client financial management are accepted for development on `archiveflow-dev`. The approved Phase 04 and Phase 05 migrations are applied. Synthetic API/security and authenticated browser acceptance passed, with remaining partial checks and blockers documented in the test strategy. Files and Family Tree remain planned surfaces. Production readiness is not approved. See [requirements](docs/REQUIREMENTS.md), [database design](docs/DATABASE_DESIGN.md), [security](docs/SECURITY.md), [test strategy](docs/TEST_STRATEGY.md), and [roadmap](docs/ROADMAP.md).
 
 ## Local prerequisites
 
@@ -17,6 +17,10 @@ From `apps/web`, run `npm run dev -- --host 127.0.0.1` for the local Vite/Worker
 ## Privacy
 
 Use synthetic records only. Never commit `.env` files, exports, backups, uploaded documents, or real customer information. See [security](docs/SECURITY.md), [privacy](docs/PRIVACY.md), and [backup/recovery](docs/BACKUP_RECOVERY.md).
+
+## Finance acceptance
+
+Phase 05 financial migrations are applied to the development project only. Financial records use exact decimal/minor-unit arithmetic, remain currency-separated, and require administrator AAL2 for writes. The feature does not provide payment processing, tax compliance, or production readiness. See [database design](docs/DATABASE_DESIGN.md) and [test strategy](docs/TEST_STRATEGY.md).
 
 ## License
 
