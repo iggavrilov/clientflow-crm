@@ -4,7 +4,7 @@ Local foundation for a private archival research CRM and an isolated synthetic-d
 
 ## Status
 
-Phase 03 client and incoming-request workflows were accepted for development on `archiveflow-dev`. Phase 04 now adds a client-centric case workspace locally. Its migration, `202612190002_phase04_client_workspace.sql`, has not been applied remotely. Overview, service records, activity history, and owner-scoped directories use the proposed schema; Files, Finance, and Family Tree are planned surfaces without operational controls. Production readiness is not approved. See [requirements](docs/REQUIREMENTS.md), [database design](docs/DATABASE_DESIGN.md), [security](docs/SECURITY.md), [test strategy](docs/TEST_STRATEGY.md), and [roadmap](docs/ROADMAP.md).
+Phase 03 client and incoming-request workflows were accepted for development on `archiveflow-dev`. Phase 04 workspace and the approved archive-restore correction are applied to that development project and have passed the covered synthetic API/browser checks. Service references still need the accepted `N.1`, `N.2` format under `N.0`; the correction is local and awaiting separate approval. Files, Finance, and Family Tree remain planned surfaces. Production readiness is not approved. See [requirements](docs/REQUIREMENTS.md), [database design](docs/DATABASE_DESIGN.md), [security](docs/SECURITY.md), [test strategy](docs/TEST_STRATEGY.md), and [roadmap](docs/ROADMAP.md).
 
 ## Local prerequisites
 
@@ -21,3 +21,6 @@ Use synthetic records only. Never commit `.env` files, exports, backups, uploade
 ## License
 
 No license has been selected. Do not assume reuse rights until one is added.
+### Phase 04.1 status
+
+The Phase 04 client workspace and approved restore correction are deployed to the development Supabase project only and have passed synthetic API and authenticated browser acceptance for the covered workflows. A service-reference format correction remains local and unapplied pending owner approval. See `docs/TEST_STRATEGY.md` for test coverage and outstanding checks. Phase 05 has not started.

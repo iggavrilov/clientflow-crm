@@ -59,3 +59,9 @@ Future scope includes configurable workflows/currencies, advanced reporting, opt
 ## Phase 04.1 acceptance status (2026-12-20)
 
 The approved Phase 04 migration is live in `archiveflow-dev`; post-migration catalog checks passed. Authenticated API validation exposed a client restore failure caused by duplicate insertion of existing case stages. A local corrective migration is prepared but not applied. Phase 04 functional acceptance and Phase 05 readiness remain blocked on separate approval and validation of that correction. pgTAP and authenticated browser/accessibility tests remain outstanding.
+### Phase 04.1 acceptance checkpoint (2026-12-20)
+
+- Workspace migration and the approved archive-restore correction are applied to `archiveflow-dev`; the remote dry run was up to date after the correction.
+- Synthetic API security and workflow acceptance passed after the restore correction before the reference-format assertion was added. The latest API run fails exactly that assertion (`3.1` expected, `3.0.1` received); the prior access/workflow assertions passed. Authenticated Playwright, accessibility, session, keyboard, and requested viewport checks passed. Typecheck, lint, unit tests, production build, and backend-disabled Playwright passed at this checkpoint (build logged a Wrangler AppData `EPERM` warning).
+- Service child references need a follow-up to produce `N.1`, `N.2` under `N.0`. The proposed migration is not applied and requires separate owner approval. The corresponding updated API assertion has not yet run against the remote database.
+- pgTAP is blocked by unavailable/prohibited Docker. Owner-specific MFA/recovery and production acceptance remain open. Phase 05 remains gated.

@@ -52,6 +52,49 @@ test("synthetic administrator requires TOTP, preserves AAL2 session, and logs ou
   await expect(page.getByText("CRM WORKSPACE")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Клиенты" })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  const directorySuffix = Date.now().toString();
+  const catalogName = `SYNTHETIC_PHASE04_CATALOG_UI_${directorySuffix}`;
+  await page.goto("/settings");
+  await expect(page.getByRole("heading", { name: "Настройки" })).toBeVisible();
+  await page.getByLabel("Название услуги").fill(catalogName);
+  await page.getByLabel("Категория").fill("document");
+  await page.getByLabel("Описание").fill("Synthetic catalog description");
+  await page.getByRole("button", { name: "Добавить" }).click();
+  const catalogRow = page.locator(".simple-list li").filter({ hasText: catalogName });
+  await expect(catalogRow).toBeVisible();
+  await catalogRow.getByRole("button", { name: "Изменить" }).click();
+  await page.getByLabel("Описание").fill("Synthetic catalog description updated");
+  await page.getByRole("button", { name: "Сохранить изменения" }).click();
+  await expect(catalogRow).toContainText("Synthetic catalog description updated");
+  await catalogRow.getByRole("button", { name: "Отключить" }).click();
+  await expect(catalogRow).toContainText("Неактивно");
+  await catalogRow.getByRole("button", { name: "Включить" }).click();
+  await expect(catalogRow).toContainText("Активно");
+
+  await page.getByLabel("Справочник").selectOption("institutions");
+  const institutionName = `SYNTHETIC_PHASE04_INSTITUTION_UI_${directorySuffix}`;
+  await page.getByLabel("Название учреждения").fill(institutionName);
+  await page.getByLabel("Сайт").fill("not a valid URL");
+  expect(await page.getByLabel("Сайт").evaluate((input: HTMLInputElement) => input.checkValidity())).toBe(false);
+  await page.getByLabel("Сайт").fill("https://archive.example.invalid/synthetic");
+  await page.getByLabel("Электронная почта").fill("synthetic.archive@example.invalid");
+  await page.getByLabel("Телефон").fill("+373 60 000 000");
+  await page.getByLabel("Город").fill("SYNTHETIC TEST CITY");
+  await page.getByRole("button", { name: "Добавить" }).click();
+  const institutionRow = page.locator(".simple-list li").filter({ hasText: institutionName });
+  await expect(institutionRow).toContainText("synthetic.archive@example.invalid");
+  await institutionRow.getByRole("button", { name: "Изменить" }).click();
+  await page.getByLabel("Отдел").fill("Synthetic records desk");
+  await page.getByRole("button", { name: "Сохранить изменения" }).click();
+  await expect(institutionRow).toContainText("Synthetic records desk");
+  await institutionRow.getByRole("button", { name: "Отключить" }).click();
+  await expect(institutionRow).toContainText("Неактивно");
+  await institutionRow.getByRole("button", { name: "Включить" }).click();
+  await expect(institutionRow).toContainText("Активно");
+
+  await page.goto("/clients");
+  await expect(page.getByRole("heading", { name: "Клиенты" })).toBeVisible();
   await page.getByRole("link", { name: "Обзор" }).click();
   await expect(page.locator(".metric").nth(0).locator("strong")).toHaveText(/^\d+$/);
   await expect(page.locator(".metric").nth(1).locator("strong")).toHaveText(/^\d+$/);
@@ -62,15 +105,16 @@ test("synthetic administrator requires TOTP, preserves AAL2 session, and logs ou
   const suffix = Date.now().toString();
   const syntheticEmail = `synthetic.phase03.e2e.${suffix}@example.invalid`;
   const syntheticPhone = `+373 60 ${suffix.slice(-7)}`;
-  const firstName = `SYNTHETIC_PHASE03_UI_${suffix}`;
+  const firstName = `СИНТЕТИЧЕСКИЙ_${suffix}`;
   await page.getByRole("link", { name: "Клиенты" }).click();
   await page.getByRole("link", { name: /Новый клиент/ }).click();
   await expect(page.getByRole("heading", { name: "Новый клиент" })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.getByRole("button", { name: "Создать клиента" }).click();
   await expect(page.getByRole("alert").getByText("Укажите имя или добавьте способ связи.")).toBeVisible();
-  await page.getByLabel("Имя", { exact: true }).fill(firstName);
-  await page.getByLabel("Фамилия").fill("E2E FIXTURE");
+  await page.getByLabel("Имя на родном языке", { exact: true }).fill(firstName);
+  await page.getByLabel("Фамилия на родном языке").fill("ТЕСТОВАЯ ЗАПИСЬ");
+  await page.getByLabel("Имя латиницей").fill(`Synthetic${suffix}`);
   await page.locator(".contact-draft-row").nth(0).locator("select").selectOption("email");
   await page.locator(".contact-draft-row").nth(0).locator("input").nth(0).fill(syntheticEmail);
   await page.getByRole("button", { name: "＋ Добавить способ связи" }).click();
@@ -84,15 +128,53 @@ test("synthetic administrator requires TOTP, preserves AAL2 session, and logs ou
   await expect(page.getByRole("link", { name: syntheticPhone })).toHaveAttribute("href", `https://wa.me/37360${suffix.slice(-7)}`);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
-  await page.getByRole("link", { name: "Изменить" }).click();
-  await page.getByLabel("Город").fill("SYNTHETIC E2E CITY");
+  const workspaceTabs = page.getByRole("navigation", { name: "Разделы карточки клиента" });
+  await expect(workspaceTabs.getByRole("link", { name: "Обзор" })).toBeVisible();
+  await workspaceTabs.getByRole("link", { name: "Услуги и документы" }).click();
+  await expect(page.getByRole("heading", { name: "Услуги клиента" })).toBeVisible();
+  const serviceTitle = `SYNTHETIC_PHASE04_SERVICE_${suffix}`;
+  await page.getByLabel("Название услуги *").fill(serviceTitle);
+  await page.getByLabel("Категория").fill("document_request");
+  await page.getByRole("button", { name: "Добавить услугу" }).click();
+  await expect(page.getByText(serviceTitle, { exact: true })).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  for (const width of [360, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/clients/${clientId}`);
+    await expect(page.getByRole("heading", { name: new RegExp(firstName) })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `client overview overflow at ${width}px`).toBeLessThanOrEqual(width);
+    const serviceTab = page.getByRole("navigation", { name: "Разделы карточки клиента" }).getByRole("link", { name: "Услуги и документы" });
+    await serviceTab.focus();
+    await expect(serviceTab).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { name: "Услуги клиента" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `client services overflow at ${width}px`).toBeLessThanOrEqual(width);
+  }
+
+  await page.goto(`/clients/${clientId}/history`);
+  await expect(page.getByRole("heading", { name: "История карточки" })).toBeVisible();
+  await expect(page.getByText("Добавлена услуга")).toBeVisible();
+  await page.goto(`/clients/${clientId}/files`);
+  await expect(page.getByRole("heading", { name: "Файлы" })).toBeVisible();
+  await expect(page.getByText(/Раздел запланирован/)).toBeVisible();
+  await page.goto(`/clients/${clientId}/finance`);
+  await expect(page.getByRole("heading", { name: "Финансы" })).toBeVisible();
+  await expect(page.getByText(/Раздел запланирован/)).toBeVisible();
+  await page.goto(`/clients/${clientId}/family`);
+  await expect(page.getByRole("heading", { name: "Семейное дерево" })).toBeVisible();
+  await expect(page.getByText(/Раздел запланирован/)).toBeVisible();
+  await page.goto(`/clients/${clientId}`);
+
+  await page.getByRole("link", { name: "Изменить данные" }).click();
+  await page.getByLabel("Город проживания").fill("SYNTHETIC E2E CITY");
   await page.getByRole("button", { name: "Сохранить изменения" }).click();
   await expect(page.getByText("SYNTHETIC E2E CITY")).toBeVisible();
 
   await page.on("dialog", dialog => dialog.accept());
   await page.getByRole("button", { name: "Архивировать" }).click();
   await expect(page.getByText("В архиве")).toBeVisible();
-  await page.getByRole("button", { name: "Вернуть из архива" }).click();
+  await page.getByRole("button", { name: "Восстановить" }).click();
   await expect(page.getByText("Новый", { exact: true })).toBeVisible();
 
   await page.getByRole("link", { name: "Клиенты" }).click();
@@ -115,7 +197,7 @@ test("synthetic administrator requires TOTP, preserves AAL2 session, and logs ou
   await page.getByRole("button", { name: "Найти" }).click();
 
   await page.getByRole("link", { name: new RegExp(firstName) }).click();
-  await page.getByRole("link", { name: /Новый запрос/ }).click();
+  await page.getByRole("link", { name: /Новое обращение/ }).click();
   await page.getByRole("combobox").first().selectOption(clientId);
   await page.getByLabel("Источник обращения").fill("synthetic E2E recommendation");
   await page.getByLabel("Дата следующего контакта").fill("2026-12-22");
@@ -129,7 +211,7 @@ test("synthetic administrator requires TOTP, preserves AAL2 session, and logs ou
   await expect(page.getByText(/Новый запрос → Связались/)).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.getByRole("button", { name: "Начать работу" }).click();
-  await expect(page.getByText("В работе", { exact: true })).toBeVisible();
+  await expect(page.locator(".workspace-grid > .detail-panel .section-heading .status-pill")).toHaveText("В работе");
 
   await page.goto("/inquiries/new");
   const newRequestHeading = page.getByRole("heading", { name: "Новый запрос" });
@@ -154,7 +236,7 @@ test("synthetic administrator requires TOTP, preserves AAL2 session, and logs ou
   await expect(page.getByRole("heading", { name: new RegExp(`SYNTHETIC_PHASE03_NEW_CLIENT_REQUEST_${suffix}`) })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.getByRole("button", { name: "Начать работу" }).click();
-  await expect(page.getByText("В работе", { exact: true })).toBeVisible();
+  await expect(page.locator(".status-pill").filter({ hasText: "В работе" }).first()).toBeVisible();
 
   for (const width of [360, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });

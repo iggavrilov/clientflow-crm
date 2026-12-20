@@ -3,7 +3,7 @@ import { supabaseClient } from "../../security/auth";
 export type CaseStage = { id: string; workflow_key: string; stage_key: string; label: string; sort_order: number; status: "pending" | "in_progress" | "completed" | "skipped" | "not_applicable"; entered_at: string | null; completed_at: string | null };
 export type ServiceItem = { id: string; client_id: string; item_reference: string; parent_service_item_id: string | null; service_catalog_id: string | null; institution_id: string | null; title: string; category: string; description: string | null; person_to_whom: string | null; application_number: string | null; date_ordered: string | null; date_submitted: string | null; expected_completion_date: string | null; actual_receipt_date: string | null; delivery_date: string | null; status: string; internal_comments: string | null; follow_up_at: string | null; priority: string; archived_at: string | null; created_at: string; updated_at: string; institutions?: { name: string } | null; service_catalog?: { name: string } | null };
 export type TimelineEvent = { id: string; event_type: string; metadata: Record<string, string | null>; created_at: string };
-export type DirectoryRow = { id: string; name: string; category?: string; institution_type?: string; is_active: boolean };
+export type DirectoryRow = { id: string; name: string; category?: string | null; description?: string | null; institution_type?: string | null; country?: string | null; city?: string | null; address?: string | null; website?: string | null; email?: string | null; phone?: string | null; department?: string | null; is_active: boolean };
 export type WorkflowDefinition = { id: string; workflow_key: "citizenship" | "archival_research" | "document_request"; stage_key: string; label: string; sort_order: number; is_active: boolean };
 
 function db() { if (!supabaseClient) throw new Error("Аутентификация недоступна. Обновите страницу и войдите снова."); return supabaseClient; }
@@ -44,11 +44,11 @@ export async function getClientTimeline(clientId: string) {
   check(error, "Не удалось загрузить историю клиента."); return (data ?? []) as TimelineEvent[];
 }
 export async function getDirectory(table: "institutions" | "service_catalog") {
-  const { data, error } = await db().from(table).select("id,name,category,institution_type,is_active").order("name");
+  const { data, error } = await db().from(table).select("*").order("name");
   check(error, "Не удалось загрузить справочник."); return (data ?? []) as DirectoryRow[];
 }
 export async function saveDirectory(table: "institutions" | "service_catalog", row: Partial<DirectoryRow> & { name: string }) {
-  const values = table === "institutions" ? { name: row.name, institution_type: row.institution_type ?? "other", is_active: row.is_active ?? true } : { name: row.name, category: row.category ?? "other", is_active: row.is_active ?? true };
+  const values = table === "institutions" ? { name: row.name, institution_type: row.institution_type ?? "other", country: row.country ?? null, city: row.city ?? null, address: row.address ?? null, website: row.website ?? null, email: row.email ?? null, phone: row.phone ?? null, department: row.department ?? null, is_active: row.is_active ?? true } : { name: row.name, category: row.category ?? "other", description: row.description ?? null, is_active: row.is_active ?? true };
   const { data: user } = await db().auth.getUser();
   if (!row.id && !user.user) throw new Error("Не удалось подтвердить текущего пользователя.");
   const { error } = row.id ? await db().from(table).update(values).eq("id", row.id) : await db().from(table).insert({ ...values, owner_id: user.user!.id });

@@ -106,3 +106,8 @@
 - A follow-up migration makes initialization idempotent with `ON CONFLICT (client_id, workflow_key, stage_key) DO NOTHING`. Keep it unapplied until the owner explicitly approves this second remote migration. Do not bypass policy or delete the retained archived synthetic fixture.
 - The authenticated API suites use shared synthetic MFA accounts. Run API test files sequentially to avoid concurrent session/challenge interference. The existing Phase 02/03 suite passed when isolated.
 - Phase 05 remains gated on archive/restore correction and remaining Phase 04 acceptance evidence.
+## 2026-12-20 — Phase 04.1 service reference acceptance
+
+- The deployed service item RPC allocates a child reference as `3.0.1` under root `3.0`, while the approved acceptance format calls for sibling references `3.1`, `3.2`. Preserve existing references and change only future allocation/validation.
+- A dedicated migration `202612200002_phase04_service_reference_format.sql` implements that correction while retaining the security-invoker RPC, owner/AAL2 checks, advisory lock, fixed search path, and authenticated-only execute privilege. It is prepared locally and must not be applied until the owner separately approves it.
+- The assertion for the new format is not considered passed until it runs against the corrected remote schema. Phase 05 remains gated.

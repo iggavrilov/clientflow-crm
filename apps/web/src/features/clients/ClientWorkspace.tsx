@@ -69,11 +69,93 @@ function ServicesPanel({ clientId, items, query, setQuery, statusFilter, setStat
 }
 
 export function ClientDirectoriesPage() {
-  const [kind, setKind] = useState<"service_catalog" | "institutions" | "workflow">("service_catalog"); const [rows, setRows] = useState<DirectoryRow[]>([]); const [workflows, setWorkflows] = useState<WorkflowDefinition[]>([]); const [name, setName] = useState(""); const [stageKey, setStageKey] = useState(""); const [workflowKey, setWorkflowKey] = useState<WorkflowDefinition["workflow_key"]>("document_request"); const [error, setError] = useState("");
-  async function refresh() { if (kind === "workflow") setWorkflows(await getWorkflowDefinitions()); else setRows(await getDirectory(kind)); }
-  useEffect(() => { let live = true; const request = kind === "workflow" ? getWorkflowDefinitions() : getDirectory(kind); void request.then(value => { if (live && kind === "workflow") setWorkflows(value as WorkflowDefinition[]); else if (live) setRows(value as DirectoryRow[]); }).catch(reason => { if (live) setError(reason instanceof Error ? reason.message : "Не удалось загрузить справочник."); }); return () => { live = false; }; }, [kind]);
-  async function save(event: FormEvent<HTMLFormElement>) { event.preventDefault(); setError(""); try { if (kind === "workflow") { const key = stageKey.trim().toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, ""); await saveWorkflowDefinition({ workflow_key: workflowKey, stage_key: key, label: name.trim() }); } else await saveDirectory(kind, { name: name.trim() }); setName(""); setStageKey(""); await refresh(); } catch (reason) { setError(reason instanceof Error ? reason.message : "Не удалось сохранить справочник."); } }
-  async function deactivate(row: DirectoryRow) { try { if (kind === "workflow") return; await saveDirectory(kind, { id: row.id, name: row.name, is_active: !row.is_active }); await refresh(); } catch (reason) { setError(reason instanceof Error ? reason.message : "Не удалось изменить справочник."); } }
-  async function toggleStage(row: WorkflowDefinition) { try { await saveWorkflowDefinition({ ...row, is_active: !row.is_active }); await refresh(); } catch (reason) { setError(reason instanceof Error ? reason.message : "Не удалось изменить этап."); } }
-  return <section className="feature-page"><div className="page-head feature-head"><div><p className="eyebrow">СПРАВОЧНИКИ</p><h1>Настройки</h1><p className="muted">Списки услуг, учреждений и этапов дел.</p></div></div>{error && <ErrorBox text={error}/>}<div className="filter-bar"><label><span>Справочник</span><select value={kind} onChange={event => setKind(event.target.value as typeof kind)}><option value="service_catalog">Услуги</option><option value="institutions">Учреждения</option><option value="workflow">Этапы процессов</option></select></label></div><section className="panel detail-panel"><form className="inline-form directory-form" onSubmit={event => void save(event)}>{kind === "workflow" && <><label><span>Процесс</span><select value={workflowKey} onChange={event => setWorkflowKey(event.target.value as typeof workflowKey)}><option value="citizenship">Гражданство</option><option value="archival_research">Архивное исследование</option><option value="document_request">Получение документов</option></select></label><label><span>Ключ этапа (латиница)</span><input required pattern="[a-z][a-z0-9_]*" maxLength={80} value={stageKey} onChange={event => setStageKey(event.target.value)}/></label></>}<label><span>{kind === "institutions" ? "Название учреждения" : kind === "workflow" ? "Название этапа" : "Название услуги"}</span><input required maxLength={240} value={name} onChange={event => setName(event.target.value)}/></label><button className="primary">Добавить</button></form>{kind === "workflow" ? <ul className="simple-list">{workflows.map(row => <li key={row.id}><div><strong>{row.label}</strong><small className="muted">{row.workflow_key} · {row.stage_key} · №{row.sort_order}</small></div><button className="secondary" onClick={() => void toggleStage(row)}>{row.is_active ? "Отключить" : "Включить"}</button></li>)}</ul> : <ul className="simple-list">{rows.map(row => <li key={row.id}><strong>{row.name}</strong><span>{row.is_active ? "Активно" : "Неактивно"}<button className="text-button" onClick={() => void deactivate(row)}>{row.is_active ? "Отключить" : "Включить"}</button></span></li>)}</ul>}{((kind === "workflow" && workflows.length === 0) || (kind !== "workflow" && rows.length === 0)) && <p className="muted">Справочник пока пуст. Официальные контакты не предзаполнены.</p>}<p className="fine">Отключённые значения сохраняются в старых карточках и записях.</p></section></section>;
+  const [kind, setKind] = useState<"service_catalog" | "institutions" | "workflow">("service_catalog");
+  const [rows, setRows] = useState<DirectoryRow[]>([]);
+  const [workflows, setWorkflows] = useState<WorkflowDefinition[]>([]);
+  const [editingId, setEditingId] = useState("");
+  const [isActive, setIsActive] = useState(true);
+  const [name, setName] = useState("");
+  const [category, setCategory] = useState("other");
+  const [description, setDescription] = useState("");
+  const [institutionType, setInstitutionType] = useState("other");
+  const [country, setCountry] = useState("");
+  const [city, setCity] = useState("");
+  const [address, setAddress] = useState("");
+  const [website, setWebsite] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [department, setDepartment] = useState("");
+  const [stageKey, setStageKey] = useState("");
+  const [workflowKey, setWorkflowKey] = useState<WorkflowDefinition["workflow_key"]>("document_request");
+  const [error, setError] = useState("");
+
+  async function refresh() {
+    if (kind === "workflow") setWorkflows(await getWorkflowDefinitions());
+    else setRows(await getDirectory(kind));
+  }
+  useEffect(() => {
+    let live = true;
+    const request = kind === "workflow" ? getWorkflowDefinitions() : getDirectory(kind);
+    void request.then(value => {
+      if (live && kind === "workflow") setWorkflows(value as WorkflowDefinition[]);
+      else if (live) setRows(value as DirectoryRow[]);
+    }).catch(reason => {
+      if (live) setError(reason instanceof Error ? reason.message : "Не удалось загрузить справочник.");
+    });
+    return () => { live = false; };
+  }, [kind]);
+
+  function resetDraft() {
+    setEditingId(""); setIsActive(true); setName(""); setCategory("other"); setDescription(""); setInstitutionType("other");
+    setCountry(""); setCity(""); setAddress(""); setWebsite(""); setEmail(""); setPhone(""); setDepartment("");
+    setStageKey(""); setError("");
+  }
+  function editDirectory(row: DirectoryRow) {
+    setEditingId(row.id); setIsActive(row.is_active); setName(row.name); setCategory(row.category ?? "other"); setDescription(row.description ?? "");
+    setInstitutionType(row.institution_type ?? "other"); setCountry(row.country ?? ""); setCity(row.city ?? "");
+    setAddress(row.address ?? ""); setWebsite(row.website ?? ""); setEmail(row.email ?? ""); setPhone(row.phone ?? "");
+    setDepartment(row.department ?? ""); setError("");
+  }
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError("");
+    try {
+      if (kind === "workflow") {
+        const key = stageKey.trim().toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "");
+        await saveWorkflowDefinition({ workflow_key: workflowKey, stage_key: key, label: name.trim() });
+      } else if (kind === "institutions") {
+        await saveDirectory(kind, { id: editingId || undefined, name: name.trim(), institution_type: institutionType.trim() || "other", country: country.trim() || null, city: city.trim() || null, address: address.trim() || null, website: website.trim() || null, email: email.trim() || null, phone: phone.trim() || null, department: department.trim() || null, is_active: editingId ? isActive : true });
+      } else {
+        await saveDirectory(kind, { id: editingId || undefined, name: name.trim(), category: category.trim() || "other", description: description.trim() || null, is_active: editingId ? isActive : true });
+      }
+      resetDraft(); await refresh();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Не удалось сохранить справочник.");
+    }
+  }
+  async function deactivate(row: DirectoryRow) {
+    try { await saveDirectory(kind as "institutions" | "service_catalog", { ...row, is_active: !row.is_active }); await refresh(); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "Не удалось изменить справочник."); }
+  }
+  async function toggleStage(row: WorkflowDefinition) {
+    try { await saveWorkflowDefinition({ ...row, is_active: !row.is_active }); await refresh(); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "Не удалось изменить этап."); }
+  }
+
+  return <section className="feature-page">
+    <div className="page-head feature-head"><div><p className="eyebrow">СПРАВОЧНИКИ</p><h1>Настройки</h1><p className="muted">Списки услуг, учреждений и этапов дел.</p></div></div>
+    {error && <ErrorBox text={error}/>}
+    <div className="filter-bar"><label><span>Справочник</span><select value={kind} onChange={event => { resetDraft(); setKind(event.target.value as typeof kind); }}><option value="service_catalog">Услуги</option><option value="institutions">Учреждения</option><option value="workflow">Этапы процессов</option></select></label></div>
+    <section className="panel detail-panel">
+      <form className="inline-form directory-form" onSubmit={event => void save(event)}>
+        {kind === "workflow" && <><label><span>Процесс</span><select value={workflowKey} onChange={event => setWorkflowKey(event.target.value as typeof workflowKey)}><option value="citizenship">Гражданство</option><option value="archival_research">Архивное исследование</option><option value="document_request">Получение документов</option></select></label><label><span>Ключ этапа (латиница)</span><input required pattern="[a-z][a-z0-9_]*" maxLength={80} value={stageKey} onChange={event => setStageKey(event.target.value)}/></label></>}
+        <label><span>{kind === "institutions" ? "Название учреждения" : kind === "workflow" ? "Название этапа" : "Название услуги"}</span><input required maxLength={240} value={name} onChange={event => setName(event.target.value)}/></label>
+        {kind === "service_catalog" && <><label><span>Категория</span><input maxLength={80} value={category} onChange={event => setCategory(event.target.value)}/></label><label className="directory-wide"><span>Описание</span><textarea rows={2} maxLength={2000} value={description} onChange={event => setDescription(event.target.value)}/></label></>}
+        {kind === "institutions" && <><label><span>Тип учреждения</span><input maxLength={80} value={institutionType} onChange={event => setInstitutionType(event.target.value)}/></label><label><span>Страна</span><input maxLength={120} value={country} onChange={event => setCountry(event.target.value)}/></label><label><span>Город</span><input maxLength={120} value={city} onChange={event => setCity(event.target.value)}/></label><label><span>Отдел</span><input maxLength={160} value={department} onChange={event => setDepartment(event.target.value)}/></label><label><span>Адрес</span><input maxLength={500} value={address} onChange={event => setAddress(event.target.value)}/></label><label><span>Сайт</span><input type="url" inputMode="url" placeholder="https://example.org" maxLength={500} value={website} onChange={event => setWebsite(event.target.value)}/></label><label><span>Электронная почта</span><input type="email" maxLength={320} value={email} onChange={event => setEmail(event.target.value)}/></label><label><span>Телефон</span><input type="tel" maxLength={80} value={phone} onChange={event => setPhone(event.target.value)}/></label></>}
+        <div className="inline-actions"><button className="primary">{editingId ? "Сохранить изменения" : kind === "workflow" ? "Добавить этап" : "Добавить"}</button>{editingId && <button className="secondary" type="button" onClick={resetDraft}>Отмена</button>}</div>
+      </form>
+      {kind === "workflow" ? <ul className="simple-list">{workflows.map(row => <li key={row.id}><div><strong>{row.label}</strong><small className="muted">{row.workflow_key} · {row.stage_key} · №{row.sort_order}</small></div><button className="secondary" onClick={() => void toggleStage(row)}>{row.is_active ? "Отключить" : "Включить"}</button></li>)}</ul> : <ul className="simple-list">{rows.map(row => <li key={row.id}><div><strong>{row.name}</strong><small className="muted">{kind === "institutions" ? [row.institution_type, row.department, row.address, row.city, row.country, row.email, row.phone, row.website].filter(Boolean).join(" · ") : [row.category, row.description].filter(Boolean).join(" · ")}</small></div><span>{row.is_active ? "Активно" : "Неактивно"}<button className="text-button" type="button" onClick={() => editDirectory(row)}>Изменить</button><button className="text-button" type="button" onClick={() => void deactivate(row)}>{row.is_active ? "Отключить" : "Включить"}</button></span></li>)}</ul>}
+      {((kind === "workflow" && workflows.length === 0) || (kind !== "workflow" && rows.length === 0)) && <p className="muted">Справочник пока пуст. Официальные контакты не предзаполнены.</p>}
+      <p className="fine">Отключённые значения сохраняются в старых карточках и записях.</p>
+    </section>
+  </section>;
 }
