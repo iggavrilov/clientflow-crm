@@ -125,3 +125,11 @@
 - Keep audit and financial history database-generated and append-only. Correct through adjustments, status events, allocation changes with reasons, and refunds. Refund only the unallocated portion until the corresponding allocation is released.
 - Serialize allocation requests by locking the payment and obligation rows. Keep direct Data API writes disabled and use narrow authenticated RPC grants with admin/AAL2 checks.
 - The additive migration remains local and unapplied. Its remote history/dry-run/security review and synthetic functional acceptance belong to separately approved Phase 05.1. Phase 06 remains gated.
+
+## 2026-12-20 — Phase 05 service financial outcome
+
+- Keep workflow completion distinct from success. `completed` describes process status and must not alone make an after-success fee due.
+- Require an explicit owner result among pending, successful, partial, no document found, official negative response, or cancelled/discontinued. Partial stays future until the owner records the agreed amount with an auditable adjustment and reasoned due decision. Government fees and reimbursements remain independent of the professional success fee.
+- Do not reinterpret legacy completed service rows as successful. Preserve existing principal and payment history; gate legacy unallocated after-success obligations pending explicit outcome.
+- A separate additive correction is prepared outside Supabase CLI migration discovery. Applying it requires a separate explicit approval. No remote migration was applied during this checkpoint because private CLI authentication was unavailable.
+- Refund confirmation must disclose allocated and refundable balances, require explicit user confirmation, and never silently release allocations. Database locking/over-refund behavior requires live synthetic acceptance.

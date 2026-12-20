@@ -23,7 +23,7 @@ Use synthetic records only. Never commit `.env` files, exports, backups, uploade
 No license has been selected. Do not assume reuse rights until one is added.
 ### Phase 04.1 status
 
-The Phase 04 client workspace, restore correction, and service-reference correction are applied to the development Supabase project only. Synthetic API/security and authenticated browser acceptance passed after the final correction. See `docs/TEST_STRATEGY.md` for test coverage and outstanding checks. Phase 05 has not started.
+The Phase 04 client workspace, restore correction, and service-reference correction are applied to the development Supabase project only. Synthetic API/security and authenticated browser acceptance passed after the final correction. See `docs/TEST_STRATEGY.md` for test coverage and outstanding checks. Phase 05 implementation is local; migration `202612200003_phase05_financial_management.sql` remains gated on Phase 05.1 preflight and the prepared service-outcome correction requires a separate approval.
 # Phase 05 finance module (local only)
 
 The client workspace now contains a local Finance tab for service fees, conditional due dates, planned government fees, expenses, payments, refunds, allocations, exchange-rate agreements, financial history, and client statements. All summary amounts are grouped by currency. Amount arithmetic uses integer minor units in TypeScript and `numeric(18,2)` in PostgreSQL.

@@ -234,8 +234,9 @@ Executed locally for this checkpoint: TypeScript typecheck PASS; ESLint PASS; Vi
 |---|---|
 | Free preliminary research | Zero agreed fee; no receivable |
 | Fixed service fee | One current service obligation in its original currency |
-| Success-conditioned fee | Future until service completion, then due |
-| Unsuccessful/cancelled service | No automatic success fee; manual reasoned correction is required |
+| Success-conditioned fee | Future until explicit successful outcome; workflow completion alone leaves it future |
+| Partial result | Remains future until owner records the agreed amount with a reasoned adjustment and separately marks due |
+| No document, official negative response, cancelled/discontinued service | Unallocated success-conditioned fee is cancelled; no automatic charge |
 | Owner-advanced government fee | Actual expense plus one reimbursable obligation when configured |
 | Client-paid government fee | Actual expense shown separately; no second charge |
 | Fee included in fixed service price | Actual expense remains visible; no separate reimbursement obligation |
@@ -249,4 +250,12 @@ Executed locally for this checkpoint: TypeScript typecheck PASS; ESLint PASS; Vi
 | Cancellation/reopening and record retention | Reasoned status events; no permanent financial deletion; service cancellation creates no automatic fee |
 | Statement/CSV/dashboard | Excludes internal notes, formula-safes CSV, groups totals by currency, reconciles to ledger rows |
 
-Live verification of these expectations remains gated on Phase 05.1 migration approval.
+The proposal `apps/web/supabase/proposed_migrations/202612200004_phase05_service_outcomes.sql.proposed` and expanded synthetic API assertions distinguish status from result, test pending/successful/no-document flows and AAL1 denial, and add a concurrent refund race. They are prepared locally and require a separate approval after review. Live verification remains gated on migrations, remote history/dry-run, synthetic fixture setup, and authorization.
+
+## Phase 05.1 execution checkpoint (2026-12-20)
+
+- **PASS:** Approved migration file checksum remains `F93C71BB78D83AF14FD4BF1E3B14458CC442C3C0D1AC12D1DBC0D59643AE0AE9`. The pinned CLI runs locally, but read-only remote migration history/dry-run is **BLOCKED** because its local profile has no Supabase access token. No remote mutation was attempted.
+- **PASS:** TypeScript typecheck, ESLint, Vitest (5 files / 18 tests), production build, backend-disabled Playwright (1 test), and synthetic Phase 02/04 authenticated API regression (2 files / 2 tests). The authenticated API regression used the archiveflow-dev-only test configuration.
+- **BLOCKED / NOT RUN:** Phase 05 financial API suite, finance authenticated Playwright/accessibility/responsive checks, live catalog verification, and migration application because the migration is not applied. pgTAP remains blocked by Docker being unavailable/prohibited. No finance screenshot was captured.
+- **Local correction:** Service outcome is separate from workflow completion. Partial outcomes record the agreed amount and a reasoned adjustment; completed status leaves success-conditioned fees future. The additive migration proposal SHA-256 is `48A489B3BFCCB7D0B5664A39EFB5913345536CE824340F92EA04A72E6A33FAC3`; it is outside CLI migration discovery and requires separate approval.
+- **Security boundary:** No personal account was modified. Tests used the existing synthetic allowlists. Live financial behavior is not claimed as accepted until migration sequencing and authenticated acceptance complete.

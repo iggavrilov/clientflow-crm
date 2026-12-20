@@ -8,7 +8,8 @@ export type Allocation = { id: string; payment_id: string; obligation_id: string
 export type Adjustment = { obligation_id: string; amount_delta: string; reason: string };
 export type Conversion = { id: string; source_currency: Currency; target_currency: Currency; source_amount: string; exchange_rate: string; rate_direction: "target_per_source" | "source_per_target"; converted_amount: string; rate_date: string; rate_source: string };
 export type FinancialEvent = { id: string; event_type: string; metadata: Record<string, string>; created_at: string };
-export type FinancialService = { id: string; item_reference: string; title: string; status: string; agreed_fee_amount: string | null; fee_currency: Currency | null; payment_condition: string | null; payment_condition_details: string | null; fee_due_on: string | null; planned_government_fee: string | null; planned_government_fee_currency: Currency | null; government_fee_included_in_price: boolean };
+export type ServiceOutcome = "pending" | "successful" | "partial" | "no_document_found" | "official_negative_response" | "cancelled_or_discontinued";
+export type FinancialService = { id: string; item_reference: string; title: string; status: string; financial_outcome: ServiceOutcome; partial_agreed_amount: string | null; agreed_fee_amount: string | null; fee_currency: Currency | null; payment_condition: string | null; payment_condition_details: string | null; fee_due_on: string | null; planned_government_fee: string | null; planned_government_fee_currency: Currency | null; government_fee_included_in_price: boolean };
 export type FinanceBundle = { obligations: Obligation[]; expenses: Expense[]; payments: Payment[]; allocations: Allocation[]; adjustments: Adjustment[]; conversions: Conversion[]; events: FinancialEvent[]; services: FinancialService[]; preferredCurrency: Currency };
 
 function db() { if (!supabaseClient) throw new Error("Supabase is not configured."); return supabaseClient; }
@@ -24,7 +25,7 @@ export async function getFinanceBundle(clientId: string): Promise<FinanceBundle>
     db().from("client_financial_obligation_adjustments").select("obligation_id,amount_delta,reason").eq("client_id", clientId),
     db().from("client_currency_conversions").select("*").eq("client_id", clientId).order("rate_date", { ascending: false }),
     db().from("client_financial_history").select("id,event_type,metadata,created_at").eq("client_id", clientId).order("created_at", { ascending: false }).limit(100),
-    db().from("client_service_items").select("id,item_reference,title,status,agreed_fee_amount,fee_currency,payment_condition,payment_condition_details,fee_due_on,planned_government_fee,planned_government_fee_currency,government_fee_included_in_price").eq("client_id", clientId).order("item_reference"),
+    db().from("client_service_items").select("id,item_reference,title,status,financial_outcome,partial_agreed_amount,agreed_fee_amount,fee_currency,payment_condition,payment_condition_details,fee_due_on,planned_government_fee,planned_government_fee_currency,government_fee_included_in_price").eq("client_id", clientId).order("item_reference"),
   ]);
   [obligations, expenses, payments, allocations, adjustments, conversions, events, services].forEach(row => check(row.error));
   const today=businessDate();
@@ -67,6 +68,9 @@ export async function setPreferredCurrency(clientId: string, currency: Currency)
 }
 export async function setServiceFee(serviceId: string, amount: string, currency: Currency, condition: string, dueOn: string | null, details: string | null, reason: string | null) {
   const { error } = await db().rpc("set_service_financial_terms", { p_service_item_id: serviceId, p_amount: amount, p_currency: currency, p_condition: condition, p_due_on: dueOn, p_details: details, p_reason: reason }); check(error);
+}
+export async function setServiceOutcome(serviceId: string, outcome: ServiceOutcome, reason: string, partialAmount: string | null) {
+  const { error } = await db().rpc("set_client_service_financial_outcome", { p_service_item_id: serviceId, p_outcome: outcome, p_reason: reason, p_partial_amount: partialAmount }); check(error);
 }
 export async function setPlannedGovernmentFee(serviceId: string, amount: string, currency: Currency, included: boolean) {
   const { error } = await db().rpc("set_service_planned_government_fee", { p_service_item_id: serviceId, p_amount: amount, p_currency: currency, p_included: included }); check(error);
