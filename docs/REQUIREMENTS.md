@@ -61,7 +61,7 @@ The owner approved this single migration for `archiveflow-dev`; it was applied a
 
 ### Phase 04 security and delivery gate
 
-- Migration `apps/web/supabase/migrations/202612190002_phase04_client_workspace.sql` is local and additive; it has **not** been applied to `archiveflow-dev`. Any remote mutation requires explicit Phase 04.1 approval.
+- Phase 04.1 migration set (`202612190002_phase04_client_workspace.sql`, `202612200001_phase04_restore_idempotency.sql`, and `202612200002_phase04_service_reference_format.sql`) is applied to `archiveflow-dev` after owner approval and preflight. Do not apply these migrations to production.
 - Preserve RLS, composite ownership constraints, AAL2 gates, audit immutability, archive-only deletion, and service-role exclusion from frontend code.
 - Phase 04 database/API tests are prepared but were not executed. UI-only Playwright covers the backend-disabled login screen, not the new authenticated workspace. pgTAP remains blocked because Docker is unavailable. See [Test strategy](TEST_STRATEGY.md#phase-04-local-implementation-status).
 - The current local development result does not establish production readiness.

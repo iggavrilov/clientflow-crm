@@ -111,3 +111,9 @@
 - The deployed service item RPC allocates a child reference as `3.0.1` under root `3.0`, while the approved acceptance format calls for sibling references `3.1`, `3.2`. Preserve existing references and change only future allocation/validation.
 - A dedicated migration `202612200002_phase04_service_reference_format.sql` implements that correction while retaining the security-invoker RPC, owner/AAL2 checks, advisory lock, fixed search path, and authenticated-only execute privilege. It is prepared locally and must not be applied until the owner separately approves it.
 - The assertion for the new format is not considered passed until it runs against the corrected remote schema. Phase 05 remains gated.
+
+### Applied and verified (2026-12-20)
+
+- The owner explicitly approved migration `202612200002_phase04_service_reference_format.sql` for `archiveflow-dev` / `eoqmuzqqjwxdnhyewaba`. Preflight verified its SHA-256 `EA13EB222A4DB7AC19EAE8590FF203B8DD9D95C96BAA263D15A7BBC98CD06165`, exact target, sole pending status, and dry-run output before application.
+- The migration applied successfully. Remote and local histories match and the post-apply dry run reports up to date. Read-only catalog review confirmed all eight Phase 04 tables have RLS and two policies each, no anonymous table grants, no authenticated delete/truncate grants, and the service-item RPC remains security-invoker, postgres-owned, fixed-search-path, and executable only by authenticated users. Administrator counts remained 3/1.
+- Synthetic API/security regression passed (2 files/2 tests); authenticated Playwright passed (1 test). Phase 05 remains gated; pgTAP, owner MFA/recovery, and production acceptance remain outstanding.
