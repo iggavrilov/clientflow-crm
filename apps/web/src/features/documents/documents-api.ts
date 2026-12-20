@@ -107,6 +107,34 @@ export async function getDocumentAssociations(documentId: string) {
   check(error); return data ?? [];
 }
 
+export async function getDocumentsForAssociationTarget(clientId: string, type: "service" | "expense" | "payment", targetId: string): Promise<ClientDocument[]> {
+  const column = type === "service" ? "service_item_id" : type === "expense" ? "expense_id" : "payment_id";
+  const { data: links, error } = await db().from("client_document_associations").select("document_id").eq("client_id", clientId).eq(column, targetId).is("removed_at", null);
+  check(error);
+  if (!links?.length) return [];
+  const { data, error: documentError } = await db().from("client_documents").select("id,request_id,storage_path,client_id,category,custom_category_id,title,description,person_to_whom,issuing_institution,document_number,issue_date,received_date,expiration_date,internal_comments,original_filename,content_type,byte_size,sha256,status,uploaded_at,archived_at,created_at").eq("client_id", clientId).in("id", links.map(row => row.document_id)).order("created_at", { ascending: false });
+  check(documentError); return (data ?? []) as ClientDocument[];
+}
+
+export type OwnerDocumentStorageSummary = { acceptedCount: number; activeBytes: number; archivedCount: number; archivedBytes: number; incompleteCount: number; incompleteBytes: number };
+export async function getOwnerDocumentStorageSummary(): Promise<OwnerDocumentStorageSummary> {
+  const summary: OwnerDocumentStorageSummary = { acceptedCount: 0, activeBytes: 0, archivedCount: 0, archivedBytes: 0, incompleteCount: 0, incompleteBytes: 0 };
+  const pageSize = 1000;
+  for (let start = 0; ; start += pageSize) {
+    const { data, error } = await db().from("client_documents").select("status,byte_size,id").order("id").range(start, start + pageSize - 1);
+    check(error);
+    for (const row of data ?? []) {
+      const size = Number(row.byte_size);
+      if (!Number.isSafeInteger(size) || size < 0) continue;
+      if (row.status === "available") { summary.acceptedCount += 1; summary.activeBytes += size; }
+      else if (row.status === "archived") { summary.acceptedCount += 1; summary.archivedCount += 1; summary.archivedBytes += size; }
+      else { summary.incompleteCount += 1; summary.incompleteBytes += size; }
+    }
+    if ((data?.length ?? 0) < pageSize) break;
+  }
+  return summary;
+}
+
 export type UploadProgress = (loaded: number, total: number) => void;
 
 function uploadObjectWithProgress(path: string, file: File, contentType: DocumentMimeType, onProgress?: UploadProgress): Promise<void> {

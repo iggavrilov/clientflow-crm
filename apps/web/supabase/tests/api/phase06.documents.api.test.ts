@@ -60,7 +60,8 @@ describe("Phase 06 private document storage and authorization", () => {
   it("enforces owner/AAL2 access, private upload, signed retrieval, audit, archive and no-delete behavior", async () => {
     const anonymous = makeClient();
     expect((await anonymous.from("client_documents").select("id")).error).not.toBeNull();
-    expect((await anonymous.storage.from(PRIVATE_DOCUMENT_BUCKET).list()).error).not.toBeNull();
+    const anonymousObjects = await anonymous.storage.from(PRIVATE_DOCUMENT_BUCKET).list();
+    expect(anonymousObjects.error !== null || (anonymousObjects.data?.length ?? 0) === 0).toBe(true);
     expect((await nonAdmin.from("client_documents").select("id")).data).toEqual([]);
     expect((await nonAdmin.rpc("reserve_client_document", { p_request_id: crypto.randomUUID(), p_client_id: config.foreignClientId, p_category: "other", p_original_filename: "synthetic.pdf", p_content_type: "application/pdf", p_byte_size: 20, p_title: "Synthetic PDF" })).error).not.toBeNull();
     expect((await secondAdmin.from("client_documents").select("id")).data).toEqual([]);
@@ -94,6 +95,7 @@ describe("Phase 06 private document storage and authorization", () => {
     const pdf = new Blob(["%PDF-1.7\n% SYNTHETIC TEST DOCUMENT\n%%EOF\n"], { type: "application/pdf" });
     const reserved = await admin.rpc("reserve_client_document", { p_request_id: requestId, p_client_id: config.clientId, p_category: "birth_certificates", p_original_filename: "SYNTHETIC_PHASE06_RECORD.pdf", p_content_type: "application/pdf", p_byte_size: pdf.size, p_title: "Synthetic phase 06 record" });
     expect(reserved.error).toBeNull(); documentId = reserved.data[0].document_id; objectPath = reserved.data[0].storage_path;
+    expect(objectPath).toBe(`${(await admin.auth.getUser()).data.user?.id}/${documentId}/content`);
     expect((await admin.from("client_documents").insert({ owner_id: (await admin.auth.getUser()).data.user?.id, client_id: config.clientId, category: "other", original_filename: "fake.pdf", content_type: "application/pdf", byte_size: 20, storage_path: "fake/path" })).error).not.toBeNull();
     expect((await secondAdmin.rpc("authorize_client_document_download", { p_document_id: documentId })).error).not.toBeNull();
     expect((await admin.storage.from(PRIVATE_DOCUMENT_BUCKET).upload(objectPath, pdf, { contentType: "application/pdf", upsert: false })).error).toBeNull();

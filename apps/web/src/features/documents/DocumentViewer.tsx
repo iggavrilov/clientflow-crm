@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ClientDocument } from "./documents-api";
 import { createClientDocumentSignedUrl } from "./documents-api";
+import { documentImageDimensions, documentImageDimensionsAreSafe } from "./document-validation";
 
 export function DocumentViewer({ document, onClose }: { document: ClientDocument; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -27,6 +28,10 @@ export function DocumentViewer({ document, onClose }: { document: ClientDocument
         const response = await fetch(signedUrl, { signal: controller.signal, cache: "no-store", credentials: "omit" });
         if (!response.ok) throw new Error("Временная ссылка истекла или документ недоступен.");
         const blob = await response.blob();
+        if (document.content_type !== "application/pdf") {
+          const header = new Uint8Array(await blob.slice(0, Math.min(blob.size, 256 * 1024)).arrayBuffer());
+          if (!documentImageDimensionsAreSafe(documentImageDimensions(header))) throw new Error("Предпросмотр изображения ограничен: заголовок повреждён или размеры слишком велики.");
+        }
         if (!active) return;
         currentUrl = URL.createObjectURL(blob);
         setObjectUrl(currentUrl);
@@ -35,7 +40,7 @@ export function DocumentViewer({ document, onClose }: { document: ClientDocument
       }
     })();
     return () => { active = false; controller.abort(); if (currentUrl) URL.revokeObjectURL(currentUrl); };
-  }, [document.id]);
+  }, [document.content_type, document.id]);
 
   function close() { onClose(); }
   function download() {

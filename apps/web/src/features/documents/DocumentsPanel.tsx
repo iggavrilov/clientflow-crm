@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
-import { archiveClientDocument, cleanupStaleClientDocumentUpload, createCustomDocumentCategory, createClientDocumentSignedUrl, getClientDocumentAssociationOptions, getDocumentAssociations, getClientDocuments, getCustomDocumentCategories, setClientDocumentAssociation, updateClientDocumentMetadata, uploadClientDocument, type ClientDocument, type CustomDocumentCategory } from "./documents-api";
+import { archiveClientDocument, cleanupStaleClientDocumentUpload, createCustomDocumentCategory, createClientDocumentSignedUrl, getClientDocumentAssociationOptions, getDocumentAssociations, getClientDocuments, getCustomDocumentCategories, getOwnerDocumentStorageSummary, setClientDocumentAssociation, updateClientDocumentMetadata, uploadClientDocument, type ClientDocument, type CustomDocumentCategory, type OwnerDocumentStorageSummary } from "./documents-api";
 import { validateDocumentFile, type DocumentCategory } from "./document-validation";
 import { DocumentViewer } from "./DocumentViewer";
 
@@ -43,6 +43,12 @@ export function DocumentsPanel({ clientId, archivedClient }: { clientId: string;
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("newest");
+  const [ownerStorage, setOwnerStorage] = useState<OwnerDocumentStorageSummary | null>(null);
+  const [ownerStorageError, setOwnerStorageError] = useState("");
+  const [budgetGiB, setBudgetGiB] = useState(() => {
+    const stored = Number(localStorage.getItem("archiveflow-document-budget-gib"));
+    return Number.isFinite(stored) && stored >= 0.1 && stored <= 1000 ? stored : 1;
+  });
 
   async function refresh() {
     setDocuments(await getClientDocuments(clientId));
@@ -55,6 +61,8 @@ export function DocumentsPanel({ clientId, archivedClient }: { clientId: string;
     return () => { active = false; };
   }, [clientId]);
   useEffect(() => { void getCustomDocumentCategories().then(setCustomCategories).catch(() => setError("Не удалось загрузить пользовательские категории.")); }, []);
+  useEffect(() => { localStorage.setItem("archiveflow-document-budget-gib", String(budgetGiB)); }, [budgetGiB]);
+  useEffect(() => { let active = true; void getOwnerDocumentStorageSummary().then(value => { if (active) setOwnerStorage(value); }).catch(() => { if (active) setOwnerStorageError("Не удалось загрузить расчёт по клиентам с доступом."); }); return () => { active = false; }; }, [clientId]);
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.currentTarget.files ?? []);
@@ -107,8 +115,12 @@ export function DocumentsPanel({ clientId, archivedClient }: { clientId: string;
   const archivedBytes = documents.filter(document => document.status === "archived").reduce((sum, document) => sum + document.byte_size, 0);
   const pendingBytes = documents.filter(document => document.status === "uploading" || document.status === "failed").reduce((sum, document) => sum + document.byte_size, 0);
   const estimatedBytes = acceptedBytes + archivedBytes + pendingBytes;
-  const budgetPercent = Math.min(100, estimatedBytes / STORAGE_BUDGET_BYTES * 100);
+  const storageBudgetBytes = budgetGiB * STORAGE_BUDGET_BYTES;
+  const budgetPercent = Math.min(100, estimatedBytes / storageBudgetBytes * 100);
+  const ownerEstimatedBytes = ownerStorage ? ownerStorage.activeBytes + ownerStorage.archivedBytes + ownerStorage.incompleteBytes : 0;
+  const ownerBudgetPercent = Math.min(100, ownerEstimatedBytes / storageBudgetBytes * 100);
   const budgetWarning = budgetPercent >= 95 ? "Почти исчерпан заданный бюджет (95%)." : budgetPercent >= 85 ? "Высокое использование заданного бюджета (85%)." : budgetPercent >= 70 ? "Использовано 70% заданного бюджета." : "";
+  const ownerBudgetWarning = ownerBudgetPercent >= 95 ? "Почти исчерпан заданный бюджет (95%)." : ownerBudgetPercent >= 85 ? "Высокое использование заданного бюджета (85%)." : ownerBudgetPercent >= 70 ? "Использовано 70% заданного бюджета." : "";
 
   async function download(document: ClientDocument) {
     setBusy(true); setError(""); setNotice("");
@@ -163,7 +175,8 @@ export function DocumentsPanel({ clientId, archivedClient }: { clientId: string;
     </form>
     {category === "custom" && !retryTarget && <div className="document-custom-category"><label><span>Ваша категория</span><select value={categoryId ?? ""} onChange={event => setCategoryId(event.target.value || null)}><option value="">Выберите категорию</option>{customCategories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label><span>Добавить категорию</span><input maxLength={80} value={newCategoryName} onChange={event => setNewCategoryName(event.target.value)}/></label><button type="button" className="secondary" disabled={!newCategoryName.trim()} onClick={() => void addCategory()}>Сохранить категорию</button></div>}
     {uploadProgress && <div className="document-progress" role="status"><span>Файл {uploadProgress.index} из {uploadProgress.total}: {uploadProgress.name} · {uploadProgress.percent}%</span><progress max={100} value={uploadProgress.percent}/></div>}
-    <section className="document-capacity" aria-label="Расчёт использования места CRM"><div><strong>Расчёт CRM</strong><span>{documents.filter(document => document.status === "available").length} принятых файлов · {formatSize(acceptedBytes)}</span><span>Архив: {formatSize(archivedBytes)} · Ожидают или не завершены: {formatSize(pendingBytes)}</span></div><div><span>Настраиваемый бюджет: 1 ГБ · Остаток расчёта: {formatSize(Math.max(0, STORAGE_BUDGET_BYTES - estimatedBytes))}</span><progress max={100} value={budgetPercent}/>{budgetWarning && <span className="notice notice-warning" role="status">{budgetWarning}</span>}</div><small>Это сумма размеров файлов, зарегистрированных CRM. Это не измерение общего использования проекта Supabase.</small></section>
+    <section className="document-capacity" aria-label="Расчёт использования места CRM"><div><strong>Расчёт CRM по этому клиенту</strong><span>{documents.filter(document => document.status === "available" || document.status === "archived").length} принятых файлов · активные {formatSize(acceptedBytes)} · архив {formatSize(archivedBytes)}</span><span>Ожидают или не завершены: {formatSize(pendingBytes)}</span></div><div><label><span>Бюджет для предупреждений (ГиБ)</span><input type="number" min="0.1" max="1000" step="0.1" value={budgetGiB} onChange={event => setBudgetGiB(Math.min(1000, Math.max(0.1, Number(event.target.value) || 0.1)))}/></label><span>Остаток расчёта клиента: {formatSize(Math.max(0, storageBudgetBytes - estimatedBytes))}</span><progress max={100} value={budgetPercent}/>{budgetWarning && <span className="notice notice-warning" role="status">{budgetWarning}</span>}</div><small>Это метаданные файлов данного клиента. Это не измерение общего использования проекта Supabase.</small></section>
+    <section className="document-capacity owner-document-capacity" aria-label="Расчёт использования места по всем доступным клиентам"><div><strong>CRM по клиентам с доступом</strong>{ownerStorage ? <><span>{ownerStorage.acceptedCount} принятых файлов · активные: {formatSize(ownerStorage.activeBytes)} ({ownerStorage.acceptedCount - ownerStorage.archivedCount})</span><span>Архив: {formatSize(ownerStorage.archivedBytes)} ({ownerStorage.archivedCount}) · ожидают/не завершены: {formatSize(ownerStorage.incompleteBytes)} ({ownerStorage.incompleteCount})</span></> : ownerStorageError ? <span role="alert" className="notice notice-error">{ownerStorageError}</span> : <span role="status">Расчёт списка документов…</span>}</div>{ownerStorage && <div><span>Остаток CRM-оценки: {formatSize(Math.max(0, storageBudgetBytes - ownerEstimatedBytes))} из {budgetGiB} ГиБ</span><progress max={100} value={ownerBudgetPercent}/>{ownerBudgetWarning && <span className="notice notice-warning" role="status">{ownerBudgetWarning}</span>}</div>}<small>Оценка учитывает только строки документов, видимые текущему владельцу CRM; она может не включать другие buckets и сиротские объекты Supabase Storage. Это не проектный счётчик провайдера. Порог предупреждения: 70%, 85%, 95%.</small></section>
     {archivedClient && <p className="muted">Для архивного клиента загрузка отключена.</p>}
     {documents.length > 0 && <div className="document-filters"><label><span>Поиск</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Название или имя файла"/></label><label><span>Состояние</span><select value={filter} onChange={event => setFilter(event.target.value)}><option value="all">Все</option><option value="available">Доступные</option><option value="uploading">Загружаются</option><option value="failed">Не завершены</option><option value="archived">Архив</option></select></label><label><span>Сортировка</span><select value={sort} onChange={event => setSort(event.target.value)}><option value="newest">Сначала новые</option><option value="name">По имени</option><option value="size">По размеру</option></select></label></div>}
     {loading ? <p className="loading-panel" role="status">Загрузка документов…</p> : visibleDocuments.length === 0 ? <div className="empty-state compact-empty"><strong>{documents.length ? "Документы не найдены" : "Документов пока нет"}</strong><span>Добавленные файлы будут доступны только администраторам с подтверждённой MFA.</span></div> : <ul className="document-list">{visibleDocuments.map(document => <li key={document.id} className={document.status === "archived" ? "document-archived" : undefined}>

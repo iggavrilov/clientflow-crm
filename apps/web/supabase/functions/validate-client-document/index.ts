@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.90.1";
-import { documentMimeFromSignature, documentStorageMetadataMatches } from "../../../src/features/documents/document-validation.ts";
+import { documentImageDimensions, documentImageDimensionsAreSafe, documentMimeFromSignature, documentStorageMetadataMatches } from "../../../src/features/documents/document-validation.ts";
 
 const bucket = "archiveflow-private-documents";
 const maxBytes = 25 * 1024 * 1024;
@@ -74,6 +74,9 @@ Deno.serve(async request => {
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (bytes.byteLength !== document.byte_size || documentMimeFromSignature(bytes) !== document.content_type) {
     return response(422, { error: "file_signature_mismatch" }, origin);
+  }
+  if (document.content_type !== "application/pdf" && !documentImageDimensionsAreSafe(documentImageDimensions(bytes))) {
+    return response(422, { error: "image_dimensions_invalid" }, origin);
   }
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   const sha256 = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, "0")).join("");

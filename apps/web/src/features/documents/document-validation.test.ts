@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DOCUMENT_MAX_BYTES, documentMimeFromSignature, documentSha256, documentStorageMetadataMatches, validateDocumentFile } from "./document-validation";
+import { DOCUMENT_MAX_BYTES, documentImageDimensions, documentImageDimensionsAreSafe, documentMimeFromSignature, documentSha256, documentStorageMetadataMatches, validateDocumentFile } from "./document-validation";
 
 function file(name: string, type: string, bytes: number[], size = bytes.length) {
   return { name, type, size, arrayBuffer: async () => Uint8Array.from(bytes).buffer };
@@ -8,8 +8,8 @@ function file(name: string, type: string, bytes: number[], size = bytes.length) 
 describe("private document validation", () => {
   it("accepts matching PDF, JPEG and PNG signatures", async () => {
     await expect(validateDocumentFile(file("sample.pdf", "application/pdf", [...new TextEncoder().encode("%PDF-1.7")] ))).resolves.toBe("application/pdf");
-    await expect(validateDocumentFile(file("scan.jpeg", "image/jpeg", [0xff, 0xd8, 0xff, 0xe0]))).resolves.toBe("image/jpeg");
-    await expect(validateDocumentFile(file("scan.png", "image/png", [0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]))).resolves.toBe("image/png");
+    await expect(validateDocumentFile(file("scan.jpeg", "image/jpeg", [0xff,0xd8,0xff,0xc0,0,17,8,0,1,0,1,3,1,0x11,0,2,0x11,0,3,0x11,0,0xff,0xd9]))).resolves.toBe("image/jpeg");
+    await expect(validateDocumentFile(file("scan.png", "image/png", [0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0,0,0,13,0x49,0x48,0x44,0x52,0,0,0,1,0,0,0,1]))).resolves.toBe("image/png");
   });
 
   it("rejects mismatched, unsupported, oversized and unsafe files", async () => {
@@ -29,6 +29,17 @@ describe("private document validation", () => {
     expect(documentMimeFromSignature(new Uint8Array([0xff, 0xd8, 0xff]))).toBe("image/jpeg");
     expect(documentMimeFromSignature(new TextEncoder().encode("%PDF-"))).toBe("application/pdf");
     expect(documentMimeFromSignature(new TextEncoder().encode("<html>not a PDF"))).toBeNull();
+  });
+
+  it("rejects image previews with missing or excessive dimension headers", async () => {
+    const png = new Uint8Array([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0,0,0,13,0x49,0x48,0x44,0x52,0,0,0,1,0,0,0,1]);
+    const dimensions = documentImageDimensions(png);
+    expect(dimensions).toEqual({ width: 1, height: 1 });
+    expect(documentImageDimensionsAreSafe(dimensions)).toBe(true);
+    new DataView(png.buffer).setUint32(16, 20_000);
+    new DataView(png.buffer).setUint32(20, 20_000);
+    expect(documentImageDimensionsAreSafe(documentImageDimensions(png))).toBe(false);
+    await expect(validateDocumentFile(file("broken.png", "image/png", [0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]))).rejects.toThrow(/размер|заголовок/i);
   });
 
   it("fails closed for missing, malformed and mismatched Storage metadata", () => {

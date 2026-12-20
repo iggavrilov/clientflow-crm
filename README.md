@@ -43,3 +43,7 @@ Phase 05 does not provide payment processing, tax invoice compliance, cloud rece
 ## Phase 06 local document UI update
 
 The client Files tab now has an expanded local UI for bulk selection/drag-drop, per-file progress, same-file retry, metadata/categories, custom categories, search/filter/sort, archive/restore, preview, download/print, client photos, and links to service/finance records. The current 005 migration and validator function are still local only. Version history/replacement and service/finance detail-level file lists remain partial. Use synthetic files only; no live document acceptance is implied.
+
+### Phase 06.1 status
+
+Migration 005 is applied to the `archiveflow-dev` development project, but synthetic API acceptance found a document reservation UUID/path mismatch that blocks uploads. Corrective local migration 006 awaits separate approval. The latest local UI includes service/expense/payment attachment panels and metadata-based capacity estimates. Do not use real client documents; see [Phase 06.1 test status](docs/TEST_STRATEGY.md#phase-061-live-development-checkpoint-2026-12-20).

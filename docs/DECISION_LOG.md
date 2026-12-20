@@ -176,3 +176,12 @@
 - Use explicit custom categories and soft-removable associations for services, expenses and payments. Do not expose direct table write privileges; metadata and associations are changed with guarded AAL2 RPCs.
 - The storage meter is explicitly a per-client estimate, not authoritative project usage. Version history, detail-level direct links, actual project usage reconciliation, and malware scanning are unimplemented/production-gated.
 - The revised 005 SHA-256 is `656F5FC7DC60801265B47BFBB1A0BDAA980C5C5BEF22319396B3135FB73038BF`. Do not apply or deploy it as part of local work; repeat read-only preflight and obtain separate approval first.
+
+### Phase 06.1 acceptance finding and correction (2026-12-20)
+
+- Migration 005 was approved and applied to `archiveflow-dev` only. Post-migration catalog checks passed for expected tables, RLS, constraints, Storage bucket/policies, and routine grants. These are configuration checks, separate from runtime security acceptance.
+- Live synthetic API tests found that reservation `storage_path` used a generated UUID while the inserted row received a separate default UUID because the insert omitted `id`. The server validator correctly rejected the mismatch. Preserve 005 as applied and prepare additive migration 006 to explicitly insert the chosen ID and fail/quarantine inconsistent incomplete reservations.
+- Do not apply 006 without separate owner approval. No grant expansion or RLS weakening is an acceptable workaround. Production use remains blocked on successful API/browser tests, maximum-file runtime measurement and malware/retention decisions.
+- Latest local UI work adds per-service/expense/payment attachment views, owner-wide metadata storage estimates, and server/client image dimension limits. Storage estimates do not include orphan objects or authoritative provider usage; image bounds are not malware scanning.
+
+Correction to the earlier Phase 06 local-only note: migration 005 and the validator function were later approved and applied/deployed to `archiveflow-dev`; the current function is version 2 with JWT verification enabled. This does not mean upload acceptance passed. The reservation ID/path bug remains in the applied migration and blocks the upload workflow pending separate migration 006 approval.
