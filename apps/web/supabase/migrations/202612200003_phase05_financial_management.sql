@@ -363,7 +363,7 @@ begin
   if v_owner is null or not public.is_admin() then raise exception 'administrator AAL2 access is required' using errcode='42501'; end if;
   if p_exchange_rate::text in ('NaN','Infinity','-Infinity') or scale(p_exchange_rate)>10 or p_source_amount::text in ('NaN','Infinity','-Infinity') or scale(p_source_amount)>2 or p_converted_amount::text in ('NaN','Infinity','-Infinity') or scale(p_converted_amount)>2 or p_exchange_rate<=0 or p_source_amount<=0 or p_converted_amount<=0 then raise exception 'conversion values must be positive and within supported precision' using errcode='22023'; end if;
   if p_direction not in ('target_per_source','source_per_target') or p_source_currency=p_target_currency then raise exception 'invalid conversion currencies or direction' using errcode='22023'; end if;
-  if p_converted_amount<>case when p_direction='target_per_source' then round(p_source_amount*p_exchange_rate,2) else round(p_source_amount/p_exchange_rate,2) end then raise exception 'converted amount does not match the saved rate and rounding rule' using errcode='23514'; end if;
+  if p_converted_amount<>(case when p_direction='target_per_source' then round(p_source_amount*p_exchange_rate,2) else round(p_source_amount/p_exchange_rate,2) end) then raise exception 'converted amount does not match the saved rate and rounding rule' using errcode='23514'; end if;
   insert into public.client_currency_conversions(owner_id,client_id,source_currency,target_currency,source_amount,exchange_rate,rate_direction,converted_amount,rate_date,rate_source)
   values(v_owner,p_client_id,p_source_currency,p_target_currency,p_source_amount,p_exchange_rate,p_direction,p_converted_amount,p_rate_date,btrim(p_rate_source)) returning id into v_id;
   return v_id;
