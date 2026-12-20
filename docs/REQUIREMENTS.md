@@ -81,3 +81,9 @@ Phase 05.1 status: the two approved additive migrations are applied to `archivef
 - Validate extension and declared MIME in the client, then require server-side Storage metadata consistency, actual PDF/JPEG/PNG signature, size limit, and SHA-256 before marking a document available. These checks do not detect malware; runtime limits, scanning strategy, retention and incident response remain production gates, so real sensitive files remain prohibited.
 - Record document lifecycle and download authorization in the protected audit log without filename, object path, checksum, or document contents in audit metadata.
 - Keep migration `202612200005_phase06_private_documents.sql` local until its exact remote target, bucket/policy inventory, conflicts, dry run, and security review are verified and separately approved.
+
+## Phase 06 expanded UI implementation (local only)
+
+The Files tab now supports multi-selection and drag/drop, upload progress, retry, descriptive metadata, fixed/custom categories, text search, category/status filtering, sorting, archive/restore, preview/download/print, client avatar assignment and links to service, expense and payment rows. The client header displays an optional private photo preview. Migrations, policies and Edge validation remain local and are not live accepted. See `DATABASE_DESIGN.md` and the final Phase 06 section in this file for scope limits.
+
+The capacity meter compares the selected client's known file metadata size with a configured 1 GiB budget and warns at 70/85/95%. It does not query provider-wide Storage usage. Archived documents are retained by policy. There is no document version replacement/history flow yet; direct service/finance detail file lists are also partial. These remain Phase 06 acceptance gaps.

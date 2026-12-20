@@ -167,3 +167,12 @@
 - Owner reports local PowerShell confirmed all seven migrations through 202612200004 in both local and remote history, with Phase 05 migrations applied and exactly `202612200005_phase06_private_documents.sql` pending in a successful dry run. No remote changes occurred.
 - Treat this as migration history/dry-run evidence only. It does not verify the contents/security of migration 005, the Edge Function runtime, Storage policies after application, or functional/security acceptance. No application approval was given.
 - The agent CLI still returned `AccessTokenRequiredError`; a safe check found neither the process token variable nor the fallback token file in the agent-configured home. Credential content and OS keyring were not accessed. The owner PowerShell and agent command environment do not share an available CLI credential in this session. Do not create or copy another token solely for this report.
+
+## Phase 06 implementation decisions (local only)
+
+- Use the browser's native PDF viewer rather than adding a separate viewer dependency. Images use an in-app preview; temporary object URLs are revoked. This avoids CDN/service transmission and added bundle weight, but native viewer controls differ across browsers and do not sanitize documents.
+- Upload multiple selections sequentially to avoid multiplying 25 MiB memory use. Progress is reported per current file. Retrying reuses the idempotent request ID only when filename, size and content type match. Server validation is still required before a document becomes available.
+- Keep client photos in the same private document lifecycle and use an owner/client-bound avatar association. Avatar replacement/removal only changes the link; accepted files remain archive-only.
+- Use explicit custom categories and soft-removable associations for services, expenses and payments. Do not expose direct table write privileges; metadata and associations are changed with guarded AAL2 RPCs.
+- The storage meter is explicitly a per-client estimate, not authoritative project usage. Version history, detail-level direct links, actual project usage reconciliation, and malware scanning are unimplemented/production-gated.
+- The revised 005 SHA-256 is `656F5FC7DC60801265B47BFBB1A0BDAA980C5C5BEF22319396B3135FB73038BF`. Do not apply or deploy it as part of local work; repeat read-only preflight and obtain separate approval first.

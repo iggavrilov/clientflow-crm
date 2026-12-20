@@ -1,7 +1,7 @@
 export const DOCUMENT_MAX_BYTES = 25 * 1024 * 1024;
 export const DOCUMENT_MIME_TYPES = ["application/pdf", "image/jpeg", "image/png"] as const;
 export type DocumentMimeType = typeof DOCUMENT_MIME_TYPES[number];
-export type DocumentCategory = "identity" | "civil_record" | "correspondence" | "payment_evidence" | "other";
+export type DocumentCategory = "personal_documents" | "birth_certificates" | "marriage_certificates" | "death_certificates" | "archival_certificates" | "archival_extracts" | "apostilles" | "translations" | "powers_of_attorney" | "applications_requests" | "receipts" | "official_responses" | "genealogy" | "client_photo" | "custom" | "other";
 
 export type DocumentFileLike = Pick<File, "name" | "type" | "size" | "arrayBuffer">;
 

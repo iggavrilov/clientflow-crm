@@ -39,3 +39,7 @@ The client workspace now contains a local Finance tab for service fees, conditio
 Migration `apps/web/supabase/migrations/202612200003_phase05_financial_management.sql` is prepared but **not applied** to any remote database. After a separate Phase 05.1 approval, verify its checksum and target, inspect migration history, and run the supported dry-run before remote application. The migration-dependent API suite is `apps/web/supabase/tests/api/phase05.api.test.ts`; its credentials and fixtures must remain synthetic and local.
 
 Phase 05 does not provide payment processing, tax invoice compliance, cloud receipt uploads, automatic exchange rates, or production readiness. See `docs/TEST_STRATEGY.md` and `docs/DATABASE_DESIGN.md` for the calculation and validation details. `npm run test:e2e:finance` is prepared for migration-approved synthetic AAL2 browser acceptance and must not run until its synthetic client fixture is configured.
+
+## Phase 06 local document UI update
+
+The client Files tab now has an expanded local UI for bulk selection/drag-drop, per-file progress, same-file retry, metadata/categories, custom categories, search/filter/sort, archive/restore, preview, download/print, client photos, and links to service/finance records. The current 005 migration and validator function are still local only. Version history/replacement and service/finance detail-level file lists remain partial. Use synthetic files only; no live document acceptance is implied.

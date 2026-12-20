@@ -340,3 +340,26 @@ In the agent execution environment, CLI 3.7.0 reported `AccessTokenRequiredError
 3. Synthetic authenticated API tests: anonymous/non-admin/AAL1 denial; AAL2 owner access; cross-owner/client/path denial; direct finalizer denial; actual MIME/size/signature mismatch; duplicate and concurrent finalization; retry after upload interruption; stale cleanup and audit; accepted/archive deletion denial; audit redaction/integrity.
 4. Authenticated Playwright: upload, pending/error/retry, archive, signed download, accessibility, keyboard flow, and viewports 360/390/768/1024/1440. Preview/print, photo, and service association are excluded until implemented.
 5. pgTAP remains blocked without Docker. Measure Edge Function runtime at the 25 MiB limit and exercise upload/cleanup concurrency before treating server validation as accepted. Keep malware scanning and production readiness outstanding.
+
+## Phase 06 complete local UI implementation (2026-12-20)
+
+This section supersedes the earlier Phase 06 local feature inventory above. The client Files tab now supports multi-file selection and drag/drop, sequential uploads with per-file progress, same-reservation retry, metadata editing, built-in/custom categories, search/filter/sort, archive/restore, private preview/download/print, client photo association, and document links to service, expense, and payment records. Metadata relations use owner/client composite foreign keys and guarded AAL2 RPCs in the local migration. The migration remains unapplied and the validator Edge Function remains undeployed.
+
+The capacity indicator totals known document rows for the current client (including archived rows) against a configured 1 GiB budget. It is an application estimate, not a measurement of project-wide Supabase Storage usage; rows with incomplete uploads and other buckets may differ. The displayed warning thresholds are 70%, 85%, and 95%. Archived accepted objects are retained and consume capacity.
+
+PDF preview uses the browser's built-in PDF viewer in a temporary Blob URL; image preview offers zoom, rotation, fullscreen and print. The app does not use an external viewer/CDN. Browser-native PDF viewers supply their own viewer behavior and controls; confirm behavior in target browsers. [MDN embedding guidance](https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content/General_embedding_technologies). Blob URLs are revoked when the viewer closes or changes files. These controls do not sanitize PDF active content or scan for malware. No confidential document testing is authorized.
+
+The migration is now SHA-256 `656F5FC7DC60801265B47BFBB1A0BDAA980C5C5BEF22319396B3135FB73038BF`. It is a local candidate only. Earlier owner-confirmed remote migration history/dry run remains historical evidence that 005 was the one pending migration before these local edits; the changed migration checksum requires a new read-only preflight. No remote database or Storage operation was performed for this implementation.
+
+**Not implemented / partial:** immutable version history and replacement flows; document listing directly within service and finance detail panels (links can be managed from the Files tab); actual project-wide Storage usage; a bundled PDF parsing/sanitization library; malware detection; production backup, retention and incident response. Keep these explicit before Phase 06.1.
+
+At last check, local unit tests passed (6 files / 23 tests), typecheck passed, and the production build passed with a Wrangler log-file `EPERM` warning. Lint and UI-only Playwright are being rerun after the last React effect fixes. Authenticated documents API tests and document Playwright cannot establish live acceptance while migration 005 and the Edge Function remain unapplied/undeployed. pgTAP remains blocked by unavailable/prohibited Docker.
+
+## Phase 06 complete local implementation — final run record (2026-12-20)
+
+- **PASS:** `npm run typecheck`, `npm run lint`, `npm test` (6 files, 23 tests), `npm run test:e2e` (1 backend-disabled login/protected-route test with axe and one 390 px viewport check), `npm run build`, and `git diff --check`.
+- **PASS with warning:** production build completed; Wrangler could not write its user-profile log file (`EPERM`) but generated the worker and client bundles. No code/test failure was reported.
+- **NOT RUN:** live document API and authenticated document Playwright/accessibility/responsive suite. Migration 005 is unapplied and its validator function is undeployed. The passing UI-only Playwright test covers the login shell only, not document pages.
+- **BLOCKED:** pgTAP requires the local Supabase stack/Docker, which is unavailable and prohibited by project instructions.
+- **NOT RUN:** a repeat remote schema/Storage inventory and dry-run for the changed migration. Owner-provided earlier history/dry-run evidence applies only to the prior checksum and does not verify this edited migration. The agent CLI profile currently has no usable authenticated CLI credential; no token was accessed or created.
+- **No remote mutation:** migration 005 was not applied and the Edge Function was not deployed. Current local migration SHA-256: `656F5FC7DC60801265B47BFBB1A0BDAA980C5C5BEF22319396B3135FB73038BF`.
