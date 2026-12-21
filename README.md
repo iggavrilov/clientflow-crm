@@ -2,7 +2,7 @@
 
 **Clients. Services. Documents. Finance.**
 
-Client-centric CRM for managing clients, cases, services, documents, and finances. Built with React, TypeScript, Supabase, and Playwright. Open-source publication is planned after a license and name clearance are selected.
+Private, client-centric CRM for managing clients, cases, services, documents, and finances. Built with React, TypeScript, Supabase, and Playwright.
 
 ClientFlow is designed for service-based businesses. Archival research and document services are its first real-world business use case; the shared CRM concepts are intended to work for other professional services too.
 
@@ -53,12 +53,12 @@ Authenticated API and Playwright suites require the approved synthetic developme
 
 See [architecture](docs/ARCHITECTURE.md), [requirements](docs/REQUIREMENTS.md), [security](SECURITY.md), [database design](docs/DATABASE_DESIGN.md), and [backup/recovery](docs/BACKUP_RECOVERY.md). The existing development Supabase project is `archiveflow-dev`; migrations, Storage, auth accounts, and deployed function identifiers are preserved for compatibility.
 
-See [contributing](CONTRIBUTING.md), [dependency license review](docs/DEPENDENCY_LICENSE_REVIEW.md), and the [draft MIT license](docs/LICENSE_DRAFT_MIT.md). The MIT text is not effective until the copyright holder approves it and it is installed as `LICENSE`.
+See the internal [contribution guide](CONTRIBUTING.md), [security policy](SECURITY.md), [backup and recovery plan](docs/BACKUP_RECOVERY.md), and [private GitHub backup workflow](docs/GITHUB_PUBLICATION.md).
 
 ## Release and publication
 
-The prepared package identity is `clientflow-web` at version `0.6.0-alpha`. The owner-created GitHub backup repository is [iggavrilov/clientflow-crm](https://github.com/iggavrilov/clientflow-crm); the first project push is pending a private-visibility check and safe reconciliation with GitHub's initial README commit. This repository is a private backup target, not a public release. A public release still requires license selection and name clearance as described in [GitHub publication readiness](docs/GITHUB_PUBLICATION.md).
+The project remains private. The owner-created repository is [iggavrilov/clientflow-crm](https://github.com/iggavrilov/clientflow-crm). Package version `0.6.0-alpha` is internal project metadata; no public release or tag is planned. No open-source license is applied.
 
 ## License
 
-No license has been selected. Until a license is added, users should not assume permission to reuse, modify, or redistribute this source.
+This private repository does not grant a public license to reuse, modify, or redistribute its source. The earlier MIT draft and dependency review are suspended and retained only as historical preparation records.

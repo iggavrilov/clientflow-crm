@@ -1,4 +1,6 @@
-# Draft MIT License
+# SUSPENDED — historical MIT license draft
+
+Public/open-source licensing work was suspended by the owner on 2026-12-21. Do not install this text as a `LICENSE`, apply it to the project, or treat it as an active license decision. This file is retained as a historical preparation artifact only.
 
 This is a preparation draft, not an effective license. Confirm the copyright holder and ownership of all contributed code before moving this text to a root `LICENSE` file. Review dependencies and notices in [`DEPENDENCY_LICENSE_REVIEW.md`](DEPENDENCY_LICENSE_REVIEW.md). Do not publish or imply a license until the owner approves it.
 

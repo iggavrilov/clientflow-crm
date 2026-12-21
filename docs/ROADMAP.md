@@ -1,5 +1,13 @@
 # Roadmap
 
+## Current project strategy — private project (2026-12-21)
+
+- Keep ClientFlow CRM as the private product under the current name. The owner confirms `iggavrilov/clientflow-crm` is private; the source backup workflow is documented in [`GITHUB_PUBLICATION.md`](GITHUB_PUBLICATION.md).
+- Do not pursue open-source/public publication, public releases, or public naming/trademark research. MIT draft and dependency-license work is suspended. Preserve those prior records as historical preparation only.
+- Keep GitHub Actions within free-tier limits, with no credentials or network access to the private Supabase project.
+- Phase 06 is development-accepted for covered workflows. Outstanding acceptance is itemized in [`PHASE06_REMAINING_ACCEPTANCE.md`](PHASE06_REMAINING_ACCEPTANCE.md).
+- Phase 07 is planning-only. No Phase 07 implementation, migration, deployment, or Supabase mutation begins without the owner's explicit approval.
+
 ## ClientFlow MVP scope
 
 Client-centric CRM for service businesses with clients/contacts, incoming requests and status history, cases/services, a private document workspace, payments/expenses with exact arithmetic, dashboard, Russian/English/Romanian foundation, audit, access controls, and backup/export workflow. Archival research/document services are the initial use case. The current deployment remains a single-owner workspace; broader positioning does not imply multi-tenant or production readiness.
@@ -22,7 +30,7 @@ Client-centric CRM for service businesses with clients/contacts, incoming reques
 | P1 | Files and family tree | Files in Phase 06; family relationship model remains future scope |
 | P1 | Implement remaining CRM modules | tasks, reports and backup/export remain future work |
 | P1 | Encrypted export/restore | isolated restore drill and checksums |
-| P2 | Synthetic public demo | independent env and isolation proof |
+| P2 | Synthetic public demo | **Suspended** under the private-only project strategy; do not implement without renewed owner direction |
 | P2 | Website intake Worker | abuse, idempotency, failure, rollback proof |
 
 ## Milestones
@@ -44,6 +52,17 @@ Future scope includes configurable workflows/currencies, advanced reporting, opt
 ### Phase 06 scope (2026-12-20)
 
 Following the approved roadmap's next unimplemented P0, Phase 06 implements the private client document lifecycle in the existing Files workspace. Migration 006 is owner-confirmed applied and the validator is deployed on the development project with JWT verification enabled. Phase 06.2 synthetic API and authenticated browser coverage passed for files, associations, retry, archive, and photos. Remaining Phase 07 gates include upload-vs-cleanup concurrency, physical provider usage/reconciliation, row-local service/finance attachment controls, and production safeguards. The development acceptance record and exact limitations are in TEST_STRATEGY.md.
+
+## Proposed Phase 07 plan — not started
+
+This is a planning outline based on existing roadmap candidates only. The owner must approve a concrete Phase 07 scope before implementation.
+
+1. Close or explicitly accept the remaining Phase 06 development checks in `PHASE06_REMAINING_ACCEPTANCE.md`; do not perform unapproved cleanup or remote changes.
+2. Select one next product capability from the existing backlog. Family relationships are a candidate because the client workspace has a planned Family Tree area; tasks/reports and encrypted export/recovery remain later candidates. Confirm user stories, privacy boundaries, and success criteria first.
+3. Produce a Phase 07 architecture/security design: client relationship model, ownership constraints, RLS/AAL2, audit behavior, archival semantics, migration/backfill safety, accessibility, and synthetic test fixtures.
+4. Implement locally against the existing architecture. Add unit, API/RPC, RLS, browser, keyboard/accessibility, and responsive tests. Do not change deployed Supabase resources.
+5. If a schema migration is needed, prepare and checksum it locally, perform read-only preflight, and stop for explicit owner approval before any remote apply.
+6. Complete functional and security acceptance with synthetic data, document all remaining gaps, and await approval before a later phase.
 
 ## Phase 04 local implementation status (2026-12-20)
 

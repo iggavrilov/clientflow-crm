@@ -1,8 +1,8 @@
 # Changelog
 
-Not yet published. Entries are prepared from verified development scope and will be updated at release time.
+Internal development record only. This changelog is not a public release announcement.
 
-## [0.6.0-alpha] — planned first public release
+## 0.6.0-alpha — internal development baseline (unreleased)
 
 ### Added
 
@@ -16,5 +16,5 @@ Not yet published. Entries are prepared from verified development scope and will
 
 - This is development-accepted alpha software; production readiness is not approved.
 - Malware detection/unsafe-PDF strategy, independent backups and restore drills, operational retention/cleanup, provider storage monitoring, incident/privacy review, owner-specific MFA/recovery, and pgTAP remain outstanding.
-- The initial repository license and ClientFlow name/repository clearance must be resolved before public release.
+- No public release or repository publication is planned. The ClientFlow name is retained for private project use; public naming research and MIT license preparation are suspended.
 - Authenticated browser/API checks require configured synthetic test accounts and must never use customer records.

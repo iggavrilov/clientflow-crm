@@ -1,4 +1,6 @@
-# Dependency license review
+# SUSPENDED — historical dependency license inventory
+
+Public/open-source distribution work was suspended by the owner on 2026-12-21. This preliminary inventory is not an active release task and does not grant any rights. It is retained as a historical preparation artifact only.
 
 ## Preliminary inventory
 

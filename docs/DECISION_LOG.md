@@ -215,3 +215,10 @@ Archive prevents new calls to the document download authorization RPC, but a sig
 ### 2026-12-21 — Rebrand product identity as ClientFlow CRM
 
 The current product identity is ClientFlow CRM / ClientFlow, positioned for service-based businesses. Archival research and document services remain its first real-world use case. Update user-facing branding, package identity (`clientflow-web`), and planned release metadata (`v0.6.0-alpha`) while retaining the existing local path, Supabase project, applied migration history, database/storage identifiers, auth accounts, and secrets. Do not rewrite historical decision or acceptance records. Public release remains blocked on license selection and repository/name/trademark clearance; this local rebrand does not publish or push anything.
+
+### 2026-12-21 — Keep ClientFlow CRM private and use GitHub as source backup
+
+- Owner decision: retain ClientFlow CRM and keep `iggavrilov/clientflow-crm` private. Do not pursue open-source publication, public releases, trademark/public naming research, or MIT licensing. Earlier preparation records remain historical; current documentation must not present them as active work.
+- Owner confirms the first push completed without force-push, with local and remote `main` at `611c0a6b8ff4eef4339a05f3a10cf635929abe56`, 43 commits, a clean tree, and upstream `origin/main`. The repository remains private.
+- Keep GitHub Actions within free-tier limits and isolated from `archiveflow-dev` credentials. Continue ordinary commits and non-force pushes; verify upstream HEAD after each backup.
+- Phase 06 development acceptance remains PASS for covered workflows with remaining items listed in `PHASE06_REMAINING_ACCEPTANCE.md`. The next Phase 07 scope is planning-only; no Phase 07 implementation or remote Supabase mutation is authorized.

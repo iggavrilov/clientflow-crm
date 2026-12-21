@@ -1,6 +1,6 @@
-# Contributing
+# Internal contribution guide
 
-Thanks for helping improve ClientFlow CRM. The current workspace is development-stage software; check the roadmap and open issues before proposing a change.
+This guide is for approved collaborators on the private ClientFlow CRM project. It is not a public contribution invitation. The workspace is development-stage software; check the roadmap and private issue tracker before proposing a change.
 
 ## Development setup
 
@@ -9,7 +9,7 @@ Thanks for helping improve ClientFlow CRM. The current workspace is development-
 - Use synthetic data only. Do not connect public CI to the private `archiveflow-dev` project.
 - Docker is not required for the local checks and must not be installed for this project without owner approval.
 
-## Before opening a pull request
+## Before proposing a change
 
 ```powershell
 npm ci
@@ -20,7 +20,7 @@ npm run build
 npm run test:e2e
 ```
 
-Authenticated suites are not part of public CI. Run them only with approved synthetic configuration and never use a customer or personal administrator account.
+GitHub Actions runs in the private repository without Supabase credentials. Authenticated suites require separately approved synthetic configuration and must never use a customer or personal administrator account.
 
 ## Change guidelines
 

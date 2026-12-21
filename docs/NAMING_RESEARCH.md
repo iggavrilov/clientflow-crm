@@ -1,4 +1,6 @@
-# Product name research (2026-12-21)
+# SUSPENDED — historical product name research (2026-12-21)
+
+The owner suspended trademark and public naming research on 2026-12-21 and retained ClientFlow CRM as the private project name. Do not continue this research or use these findings as a clearance decision. This document is retained as a historical preparation artifact only.
 
 The owner asked to keep **ClientFlow CRM** as the working name. No rename is made by this research. The checks below are an initial discoverability and collision review, not legal clearance.
 
