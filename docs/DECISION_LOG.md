@@ -199,3 +199,7 @@ The Supabase Storage JavaScript info() response uses top-level size and contentT
 ### 2026-12-21 — Deploy the validator adapter with JWT verification enabled
 
 After owner approval, deployed only validate-client-document to archiveflow-dev using the API bundler and the CLI explicit hosted-mutation confirmation. Remote listing confirmed active version 3 and verify_jwt=true. No database migration, other function, or Storage object changed. A post-deployment runtime suite could not reach Auth; lifecycle acceptance remains open.
+
+### 2026-12-21 — Verify Storage deletion outcomes by object integrity
+
+The prior API test assumed that every denied Storage DELETE must return a non-null error. Storage RLS can hide a target object while returning no error and an empty deletion list. Retain the same strict security requirement by checking the returned deletion count and independently verifying document state and downloaded SHA-256 after attempts from owner AAL2 admin, another AAL2 admin, non-admin, anonymous, and owner AAL1 sessions. Archive is also checked. No RLS policy or grant was broadened; no object was deleted. This is a test correction backed by integrity checks, not a security-policy change.

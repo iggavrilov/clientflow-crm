@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { loadEnv } from "vite";
@@ -39,6 +39,15 @@ function totp(secret: string) {
   const counter = Buffer.alloc(8); counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
   const digest = createHmac("sha1", Buffer.from(bytes)).update(counter).digest(); const offset = digest[digest.length - 1]! & 15;
   return String((digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+async function expectStorageDeleteDenied(client: SupabaseClient, objectPath: string, caller: string) {
+  const attempt = await client.storage.from(PRIVATE_DOCUMENT_BUCKET).remove([objectPath]);
+  // Storage may return success with an empty deletion list when RLS hides the object.
+  const returnedCount = attempt.data?.length ?? 0;
+  const result = attempt.error ? "explicit-denial" : returnedCount === 0 ? "empty-result" : "objects-returned";
+  console.info(`[synthetic Storage DELETE] caller=${caller}; result=${result}; returned=${returnedCount}`);
+  if (attempt.error === null) expect(attempt.data).toEqual([]);
+  else expect(returnedCount).toBe(0);
 }
 async function authenticateAal2(client: SupabaseClient, secret: string, factorId: string) {
   const challenge = await client.auth.mfa.challenge({ factorId }); if (challenge.error) throw challenge.error;
@@ -121,15 +130,51 @@ describe("Phase 06 private document storage and authorization", () => {
     expect((await secondAdmin.rpc("authorize_client_document_download", { p_document_id: documentId })).error).not.toBeNull();
     expect((await admin.from("client_documents").update({ status: "failed" }).eq("id", documentId)).error).not.toBeNull();
     expect((await admin.from("client_documents").delete().eq("id", documentId)).error).not.toBeNull();
-    expect((await admin.storage.from(PRIVATE_DOCUMENT_BUCKET).remove([objectPath])).error).not.toBeNull();
+    const expectedSha256 = createHash("sha256").update(Buffer.from(await pdf.arrayBuffer())).digest("hex");
+    const expectAvailableObjectIntact = async () => {
+      const row = await admin.from("client_documents").select("status,sha256").eq("id", documentId).single();
+      expect(row.error).toBeNull(); expect(row.data?.status).toBe("available"); expect(row.data?.sha256).toBe(expectedSha256);
+      const downloaded = await admin.storage.from(PRIVATE_DOCUMENT_BUCKET).download(objectPath);
+      expect(downloaded.error).toBeNull(); expect(downloaded.data).not.toBeNull();
+      expect(createHash("sha256").update(Buffer.from(await downloaded.data!.arrayBuffer())).digest("hex")).toBe(expectedSha256);
+    };
+    await expectAvailableObjectIntact();
+    await expectStorageDeleteDenied(admin, objectPath, "owner-admin-aal2");
+    await expectAvailableObjectIntact();
+    await expectStorageDeleteDenied(secondAdmin, objectPath, "second-admin-aal2");
+    await expectAvailableObjectIntact();
+    await expectStorageDeleteDenied(nonAdmin, objectPath, "non-admin");
+    await expectAvailableObjectIntact();
+    await expectStorageDeleteDenied(anonymous, objectPath, "anonymous");
+    await expectAvailableObjectIntact();
+
+    await admin.auth.signOut();
+    const ownerAal1 = await admin.auth.signInWithPassword({ email: config.adminEmail!, password: config.adminPassword! });
+    if (ownerAal1.error) throw ownerAal1.error;
+    expect((await admin.auth.mfa.getAuthenticatorAssuranceLevel()).data.currentLevel).toBe("aal1");
+    await expectStorageDeleteDenied(admin, objectPath, "owner-admin-aal1");
+    await authenticateAal2(admin, config.adminTotp!, config.adminFactor!);
+    await expectAvailableObjectIntact();
     const audit = await admin.from("audit_events").select("action,metadata").eq("target_type", "client_document").eq("target_id", documentId);
     expect(audit.error).toBeNull(); expect(audit.data?.some(row => row.action === "download_authorized")).toBe(true);
     expect(JSON.stringify(audit.data)).not.toContain("SYNTHETIC_PHASE06_RECORD.pdf");
     expect((await admin.rpc("archive_client_document", { p_document_id: documentId, p_archive: true })).error).toBeNull();
     expect((await admin.rpc("authorize_client_document_download", { p_document_id: documentId })).error).not.toBeNull();
     expect((await admin.from("client_documents").select("status").eq("id", documentId).single()).data?.status).toBe("archived");
+    await expectStorageDeleteDenied(admin, objectPath, "owner-admin-aal2-archived");
+    await admin.auth.signOut();
+    const archivedOwnerAal1 = await admin.auth.signInWithPassword({ email: config.adminEmail!, password: config.adminPassword! });
+    if (archivedOwnerAal1.error) throw archivedOwnerAal1.error;
+    expect((await admin.auth.mfa.getAuthenticatorAssuranceLevel()).data.currentLevel).toBe("aal1");
+    await expectStorageDeleteDenied(admin, objectPath, "owner-admin-aal1-archived");
+    await authenticateAal2(admin, config.adminTotp!, config.adminFactor!);
+    await expectStorageDeleteDenied(secondAdmin, objectPath, "second-admin-aal2-archived");
+    await expectStorageDeleteDenied(nonAdmin, objectPath, "non-admin-archived");
+    await expectStorageDeleteDenied(anonymous, objectPath, "anonymous-archived");
+    expect((await admin.from("client_documents").select("status").eq("id", documentId).single()).data?.status).toBe("archived");
     expect((await admin.rpc("archive_client_document", { p_document_id: documentId, p_archive: false })).error).toBeNull();
     expect((await admin.from("client_documents").select("status").eq("id", documentId).single()).data?.status).toBe("available");
+    await expectAvailableObjectIntact();
   }, 90_000);
 
   it("keeps mismatched legacy reservations failed and inaccessible", async () => {

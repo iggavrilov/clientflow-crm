@@ -262,3 +262,9 @@ The owner confirmed migration 006 applied on the exact development project; no m
 ### Phase 06.1 post-deployment status (2026-12-21)
 
 The corrected validate-client-document function is deployed to archiveflow-dev as active version 3 with JWT verification enabled. The deployment did not alter database policies or other functions. Catalog-level AAL2, admin, RLS and audit checks are recorded above. Authenticated runtime validation after deployment is BLOCKED because Auth health and synthetic sign-in requests fail at network fetch in this execution environment. No claim of positive upload or full runtime security acceptance is made.
+
+## Phase 06.1 Storage deletion regression — 2026-12-21
+
+Authenticated Storage DELETE responses must be judged by whether an object was actually removed, not only by the SDK `error` field. For accepted or archived documents, the synthetic API suite treats a no-error empty result as an RLS denial and independently re-reads document status/SHA-256 and downloads the file to verify bytes. It rejects a successful response containing any deleted object. The policy permits cleanup only for an owned failed upload after its cooldowns; accepted and archived documents are not physically deletable through normal authenticated access. This evidence is development-only and does not establish production security acceptance. No policy changes were made.
+
+Remaining production gates include a maximum-size runtime benchmark, concurrency/reconciliation tests, malware-scanning strategy, provider-level storage reconciliation, and operational retention/backup/incident procedures. Signature validation does not detect malware.

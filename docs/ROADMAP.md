@@ -103,3 +103,7 @@ Migration 006 is owner-confirmed applied and history is current. The local valid
 ### Phase 06.1 final checkpoint update (2026-12-21)
 
 The corrected validator is deployed to the development project as active version 3 with JWT verification enabled. Local regressions pass; live Auth-dependent API and Playwright acceptance is blocked by network fetch failures. Phase 06.1 remains PARTIAL, with document workflow validation outstanding. Do not begin Phase 07 until the owner reviews the acceptance report and explicitly approves it.
+
+### Phase 06.1 acceptance checkpoint — 2026-12-21 (supplement)
+
+The API deletion assertion defect is corrected and the synthetic regression passes with integrity verification after each role's delete attempt. Document browser tests pass for the implemented local flows and requested viewport widths. Typecheck, lint, and unit tests pass. The authenticated security Playwright rerun passed (1 test); maximum-size Edge runtime, attachment mutation, signed URL expiry, upload-cleanup concurrency, and pgTAP remain open. Keep Phase 07 gated until these remaining acceptance items and the final security browser result are recorded.

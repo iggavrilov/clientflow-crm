@@ -5,6 +5,7 @@ import { documentImageDimensions, documentImageDimensionsAreSafe } from "./docum
 
 export function DocumentViewer({ document, onClose }: { document: ClientDocument; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const ignoredCloseEvents = useRef(0);
   const [objectUrl, setObjectUrl] = useState("");
   const [error, setError] = useState("");
   const [zoom, setZoom] = useState(1);
@@ -15,7 +16,12 @@ export function DocumentViewer({ document, onClose }: { document: ClientDocument
     const node = dialog.current;
     if (!node) return;
     node.showModal();
-    return () => { if (node.open) node.close(); };
+    return () => {
+      if (node.open) {
+        ignoredCloseEvents.current += 1;
+        node.close();
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -42,7 +48,10 @@ export function DocumentViewer({ document, onClose }: { document: ClientDocument
     return () => { active = false; controller.abort(); if (currentUrl) URL.revokeObjectURL(currentUrl); };
   }, [document.content_type, document.id]);
 
-  function close() { onClose(); }
+  function close() {
+    if (ignoredCloseEvents.current > 0) { ignoredCloseEvents.current -= 1; return; }
+    onClose();
+  }
   function download() {
     if (!objectUrl) return;
     const anchor = window.document.createElement("a");

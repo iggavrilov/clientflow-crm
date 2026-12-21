@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -23,7 +23,29 @@ function currentTotp(secret: string) {
   return String((digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0");
 }
 
-test("synthetic administrator can upload, download and archive a private document", async ({ page }) => {
+function syntheticPdfBytes() {
+  const stream = "BT /F1 18 Tf 72 720 Td (Synthetic ArchiveFlow CRM test) Tj ET";
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    `<< /Length ${Buffer.byteLength(stream, "ascii")} >>\nstream\n${stream}\nendstream`,
+  ];
+  let source = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  for (const [index, object] of objects.entries()) {
+    offsets.push(Buffer.byteLength(source, "ascii"));
+    source += `${index + 1} 0 obj\n${object}\nendobj\n`;
+  }
+  const xrefOffset = Buffer.byteLength(source, "ascii");
+  source += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets) source += `${String(offset).padStart(10, "0")} 00000 n \n`;
+  source += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
+  return Buffer.from(source, "ascii");
+}
+
+test("synthetic administrator can upload, preview, print, download and archive a private document", async ({ page }, testInfo) => {
   test.setTimeout(120_000);
   const baseErrors: string[] = [];
   page.on("response", response => { const url = new URL(response.url()); if (url.hostname === "eoqmuzqqjwxdnhyewaba.supabase.co" && response.status() >= 400) baseErrors.push(`${response.status()} ${url.pathname}`); });
@@ -38,16 +60,110 @@ test("synthetic administrator can upload, download and archive a private documen
   await expect(page.getByRole("navigation", { name: "Главная навигация" })).toBeVisible();
   await page.goto(`/clients/${env.SUPABASE_TEST_FINANCE_CLIENT_ID}/files`);
   await expect(page.getByRole("heading", { name: "Документы клиента" })).toBeVisible();
-  await page.getByLabel("Добавить файл").setInputFiles({ name: "SYNTHETIC_PHASE06_DOCUMENT.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7\n% SYNTHETIC TEST DOCUMENT\n%%EOF\n") });
-  await expect(page.getByRole("status").filter({ hasText: "Документ загружен" })).toBeVisible();
-  const row = page.locator(".document-list li").filter({ hasText: "SYNTHETIC_PHASE06_DOCUMENT.pdf" });
-  await expect(row).toBeVisible();
-  const downloadPromise = page.waitForEvent("download"); await row.getByRole("button", { name: "Скачать" }).click();
-  const download = await downloadPromise; expect(await readFile(await download.path()!, "utf8")).toContain("SYNTHETIC TEST DOCUMENT");
+  const filename = `SYNTHETIC_PHASE06_${randomUUID()}.pdf`;
+  const pdfBytes = syntheticPdfBytes();
+  const expectedSha256 = createHash("sha256").update(pdfBytes).digest("hex");
+  await page.getByLabel("Добавить файл").setInputFiles({ name: filename, mimeType: "application/pdf", buffer: pdfBytes });
+  const row = page.locator(".document-list li").filter({ hasText: filename });
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  await expect(row.getByRole("button", { name: "Просмотр" })).toBeEnabled();
+  const previewButton = row.getByRole("button", { name: "Просмотр" });
+  await previewButton.click();
+  const viewer = page.locator("dialog.document-viewer");
+  await expect(viewer).toBeVisible();
+  await expect(viewer.locator("#document-viewer-title")).toHaveText(filename);
+  await expect(viewer.locator(`iframe[title='Просмотр ${filename}']`)).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("phase06-document-preview.png"), fullPage: true });
+  await page.evaluate(() => {
+    const target = window as Window & { __phase06PrintUrl?: string };
+    target.__phase06PrintUrl = undefined;
+    target.open = ((url?: string | URL) => { target.__phase06PrintUrl = String(url ?? ""); return null; }) as typeof window.open;
+  });
+  await viewer.getByRole("button", { name: "Открыть для печати" }).click();
+  expect(await page.evaluate(() => (window as Window & { __phase06PrintUrl?: string }).__phase06PrintUrl)).toMatch(/^blob:/);
+  const downloadPromise = page.waitForEvent("download"); await viewer.getByRole("button", { name: "Скачать" }).click();
+  const download = await downloadPromise;
+  const downloadedBytes = await readFile(await download.path()!);
+  expect(createHash("sha256").update(downloadedBytes).digest("hex")).toBe(expectedSha256);
+  await viewer.getByRole("button", { name: "Закрыть" }).click();
   page.once("dialog", dialog => dialog.accept()); await row.getByRole("button", { name: "В архив" }).click();
   await expect(row.getByText("В архиве")).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  for (const width of [360, 390, 768, 1024, 1440]) { await page.setViewportSize({ width, height: 900 }); expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]); expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width); }
+  for (const width of [360, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const expectedMainOffset = width <= 700 ? "0px" : width <= 1000 ? "220px" : "252px";
+    await expect.poll(() => page.locator(".main-column").evaluate(node => getComputedStyle(node).marginLeft)).toBe(expectedMainOffset);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    const overflow = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      main: (() => { const node = document.querySelector<HTMLElement>(".main-column"); const rect = node?.getBoundingClientRect(); return { left: rect?.left, right: rect?.right, width: rect?.width, cssWidth: node ? getComputedStyle(node).width : "" }; })(),
+      content: (() => { const node = document.querySelector<HTMLElement>(".content"); const rect = node?.getBoundingClientRect(); return { left: rect?.left, right: rect?.right, width: rect?.width, cssWidth: node ? getComputedStyle(node).width : "" }; })(),
+      panel: (() => { const node = document.querySelector<HTMLElement>(".document-panel"); const rect = node?.getBoundingClientRect(); return { left: rect?.left, right: rect?.right, width: rect?.width, cssWidth: node ? getComputedStyle(node).width : "", marginRight: node ? getComputedStyle(node).marginRight : "" }; })(),
+      elements: Array.from(document.querySelectorAll<HTMLElement>("body *"))
+        .map(node => ({ tag: node.tagName.toLowerCase(), className: typeof node.className === "string" ? node.className : "", right: Math.round(node.getBoundingClientRect().right), text: node.innerText?.slice(0, 50) ?? "" }))
+        .filter(item => item.right > window.innerWidth + 1)
+        .slice(0, 8),
+    }));
+    expect(overflow.scrollWidth, `document page overflow at ${width}px: ${JSON.stringify({ main: overflow.main, content: overflow.content, panel: overflow.panel, elements: overflow.elements })}`).toBeLessThanOrEqual(width);
+  }
+  const images = await page.evaluate(async () => {
+    const canvas = document.createElement("canvas"); canvas.width = 1; canvas.height = 1;
+    const context = canvas.getContext("2d"); if (!context) throw new Error("Synthetic canvas unavailable.");
+    context.fillStyle = "#3366cc"; context.fillRect(0, 0, 1, 1);
+    async function encode(type: string) {
+      const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error("Synthetic image encode failed.")), type));
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      return btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(""));
+    }
+    return { jpg: await encode("image/jpeg"), png: await encode("image/png") };
+  });
+  const jpgName = `SYNTHETIC_PHASE06_${randomUUID()}.jpg`;
+  const jpegName = `SYNTHETIC_PHASE06_${randomUUID()}.jpeg`;
+  const pngName = `SYNTHETIC_PHASE06_${randomUUID()}.png`;
+  await page.getByLabel("Добавить файл").setInputFiles([
+    { name: jpgName, mimeType: "image/jpeg", buffer: Buffer.from(images.jpg, "base64") },
+    { name: jpegName, mimeType: "image/jpeg", buffer: Buffer.from(images.jpg, "base64") },
+    { name: pngName, mimeType: "image/png", buffer: Buffer.from(images.png, "base64") },
+  ]);
+  for (const filename of [jpgName, jpegName, pngName]) {
+    const imageRow = page.locator(".document-list li").filter({ hasText: filename });
+    await expect(imageRow.getByRole("button", { name: "Просмотр" })).toBeEnabled({ timeout: 30_000 });
+  }
+  const pngRow = page.locator(".document-list li").filter({ hasText: pngName });
+  await pngRow.getByRole("button", { name: "Просмотр" }).click();
+  const imageViewer = page.locator("dialog.document-viewer");
+  await expect(imageViewer).toBeVisible();
+  const image = imageViewer.locator(".document-image-stage img");
+  await expect(image).toBeVisible(); await expect(image).toHaveJSProperty("naturalWidth", 1);
+  await imageViewer.getByRole("button", { name: "+" }).click();
+  await expect(imageViewer.getByText("125%")).toBeVisible();
+  await imageViewer.getByRole("button", { name: "Повернуть" }).click();
+  await expect(image).toHaveAttribute("style", /rotate\(90deg\)/);
+  await imageViewer.getByRole("button", { name: "На весь экран" }).click();
+  await expect(imageViewer).toHaveClass(/document-viewer-fullscreen/);
+  await page.screenshot({ path: testInfo.outputPath("phase06-image-preview.png"), fullPage: true });
+  await imageViewer.getByRole("button", { name: "Закрыть" }).click();
+  const editedTitle = `Synthetic photo metadata ${randomUUID()}`;
+  const metadata = pngRow.locator("details.document-metadata");
+  await metadata.locator("summary").click();
+  await metadata.getByLabel("Название").fill(editedTitle);
+  await metadata.getByRole("button", { name: "Сохранить сведения" }).click();
+  await expect(pngRow.locator("strong")).toHaveText(editedTitle);
+  const invalidPdfName = `SYNTHETIC_PHASE06_INVALID_${randomUUID()}.pdf`;
+  await page.getByLabel("Добавить файл").setInputFiles({ name: invalidPdfName, mimeType: "application/pdf", buffer: Buffer.from("not a PDF signature") });
+  await expect(page.getByRole("alert")).toContainText("Содержимое файла не соответствует его типу");
+  expect(await page.locator(".document-list li").filter({ hasText: invalidPdfName }).count()).toBe(0);
+  const unsupportedName = `SYNTHETIC_PHASE06_UNSUPPORTED_${randomUUID()}.txt`;
+  await page.getByLabel("Добавить файл").setInputFiles({ name: unsupportedName, mimeType: "text/plain", buffer: Buffer.from("synthetic unsupported file") });
+  await expect(page.getByRole("alert")).toContainText("Поддерживаются только PDF, JPEG и PNG");
+  const oversizedName = `SYNTHETIC_PHASE06_OVERSIZE_${randomUUID()}.pdf`;
+  await page.getByLabel("Добавить файл").setInputFiles({ name: oversizedName, mimeType: "application/pdf", buffer: Buffer.alloc(25 * 1024 * 1024 + 1, 0x41) });
+  await expect(page.getByRole("alert")).toContainText("меньше 25 МБ");
+  expect(await page.locator(".document-list li").filter({ hasText: oversizedName }).count()).toBe(0);
+  await page.getByLabel("Добавить фото").setInputFiles({ name: `SYNTHETIC_PHASE06_PHOTO_${randomUUID()}.png`, mimeType: "image/png", buffer: Buffer.from(images.png, "base64") });
+  await expect(page.getByRole("img", { name: "Предпросмотр фотографии клиента" })).toBeVisible();
+  await page.getByRole("button", { name: "Подтвердить фото" }).click();
+  await expect(page.locator(".client-avatar-control img[alt^='Фотография клиента']")).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Выйти" }).click();
   expect(baseErrors.filter(item => item.startsWith("5"))).toEqual([]);
 });
