@@ -160,7 +160,7 @@ test("synthetic administrator can upload, preview, print, download and archive a
   await page.getByLabel("Добавить файл").setInputFiles({ name: oversizedName, mimeType: "application/pdf", buffer: Buffer.alloc(25 * 1024 * 1024 + 1, 0x41) });
   await expect(page.getByRole("alert")).toContainText("меньше 25 МБ");
   expect(await page.locator(".document-list li").filter({ hasText: oversizedName }).count()).toBe(0);
-  await page.getByLabel("Добавить фото").setInputFiles({ name: `SYNTHETIC_PHASE06_PHOTO_${randomUUID()}.png`, mimeType: "image/png", buffer: Buffer.from(images.png, "base64") });
+  await page.getByLabel(/Добавить фото|Заменить фото|Выбрать другое фото/).setInputFiles({ name: `SYNTHETIC_PHASE06_PHOTO_${randomUUID()}.png`, mimeType: "image/png", buffer: Buffer.from(images.png, "base64") });
   await expect(page.getByRole("img", { name: "Предпросмотр фотографии клиента" })).toBeVisible();
   await page.getByRole("button", { name: "Подтвердить фото" }).click();
   await expect(page.locator(".client-avatar-control img[alt^='Фотография клиента']")).toBeVisible({ timeout: 30_000 });
