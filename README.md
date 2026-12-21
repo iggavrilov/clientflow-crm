@@ -18,6 +18,14 @@ The client, inquiry, case, finance, and private document workflows have developm
 - Client-centered finance with expenses, payments, allocations, and currency-separated totals.
 - Russian-language interface, with English and Romanian planned.
 
+## Screenshots
+
+These screenshots show the synthetic, backend-disabled login screen and contain no account or client data.
+
+| Desktop | Mobile |
+| --- | --- |
+| ![ClientFlow login on desktop](docs/screenshots/clientflow-login-desktop.png) | ![ClientFlow login on mobile](docs/screenshots/clientflow-login-mobile.png) |
+
 The current application uses a single-owner workspace. Supabase RLS and AAL2 enforce access; route visibility is not an authorization boundary. Only synthetic records and files are permitted for development acceptance.
 
 ## Local development
@@ -43,7 +51,9 @@ Authenticated API and Playwright suites require the approved synthetic developme
 
 ## Architecture and security
 
-See [architecture](docs/ARCHITECTURE.md), [requirements](docs/REQUIREMENTS.md), [security](docs/SECURITY.md), [database design](docs/DATABASE_DESIGN.md), and [backup/recovery](docs/BACKUP_RECOVERY.md). The existing development Supabase project is `archiveflow-dev`; migrations, Storage, auth accounts, and deployed function identifiers are preserved for compatibility.
+See [architecture](docs/ARCHITECTURE.md), [requirements](docs/REQUIREMENTS.md), [security](SECURITY.md), [database design](docs/DATABASE_DESIGN.md), and [backup/recovery](docs/BACKUP_RECOVERY.md). The existing development Supabase project is `archiveflow-dev`; migrations, Storage, auth accounts, and deployed function identifiers are preserved for compatibility.
+
+See [contributing](CONTRIBUTING.md), [dependency license review](docs/DEPENDENCY_LICENSE_REVIEW.md), and the [draft MIT license](docs/LICENSE_DRAFT_MIT.md). The MIT text is not effective until the copyright holder approves it and it is installed as `LICENSE`.
 
 ## Release and publication
 

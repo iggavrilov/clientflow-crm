@@ -34,4 +34,5 @@ test("login page is closed and accessible when backend is not configured", async
   expect(results.violations).toEqual([]);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("heading", { name: "Добро пожаловать" })).toBeVisible();
+  await page.screenshot({ path: "test-results/login-page-mobile.png", fullPage: true });
 });
