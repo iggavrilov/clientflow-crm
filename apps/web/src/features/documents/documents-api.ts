@@ -1,6 +1,7 @@
 import { supabaseClient } from "../../security/auth";
 import { supabasePublishableKey, supabaseUrl } from "../../security/config";
 import type { DocumentCategory, DocumentMimeType } from "./document-validation";
+import { getCleanupCooldown } from "./cleanup-cooldown";
 
 export const PRIVATE_DOCUMENT_BUCKET = "archiveflow-private-documents";
 export const CLIENT_DOCUMENTS_CHANGED_EVENT = "archiveflow-client-documents-changed";
@@ -31,6 +32,7 @@ export type ClientDocument = {
   uploaded_at: string | null;
   archived_at: string | null;
   created_at: string;
+  updated_at: string;
 };
 
 function db() {
@@ -42,7 +44,7 @@ function check(error: { message: string } | null) {
 }
 
 export async function getClientDocuments(clientId: string): Promise<ClientDocument[]> {
-  const { data, error } = await db().from("client_documents").select("id,request_id,storage_path,client_id,category,custom_category_id,title,description,person_to_whom,issuing_institution,document_number,issue_date,received_date,expiration_date,internal_comments,original_filename,content_type,byte_size,sha256,status,uploaded_at,archived_at,created_at").eq("client_id", clientId).order("created_at", { ascending: false });
+  const { data, error } = await db().from("client_documents").select("id,request_id,storage_path,client_id,category,custom_category_id,title,description,person_to_whom,issuing_institution,document_number,issue_date,received_date,expiration_date,internal_comments,original_filename,content_type,byte_size,sha256,status,uploaded_at,archived_at,created_at,updated_at").eq("client_id", clientId).order("created_at", { ascending: false });
   check(error);
   return (data ?? []) as ClientDocument[];
 }
@@ -165,9 +167,16 @@ function uploadObjectWithProgress(path: string, file: File, contentType: Documen
   });
 }
 
-export async function cleanupStaleClientDocumentUpload(document: ClientDocument): Promise<void> {
+export async function cleanupStaleClientDocumentUpload(document: ClientDocument, now: number = Date.now()): Promise<{ cleaned: true } | { cleaned: false; eligibleAt: Date }> {
   const { error } = await db().rpc("expire_stale_client_document_upload", { p_document_id: document.id });
   check(error);
+  // Expiry changes status and updated_at. Read the RLS-scoped row before doing
+  // anything involving Storage so the one-hour cooldown is respected.
+  const { data: row, error: readError } = await db().from("client_documents").select("status,updated_at").eq("id", document.id).maybeSingle();
+  check(readError);
+  if (!row || row.status !== "failed") throw new Error("Загрузка недоступна для безопасной очистки.");
+  const cooldown = getCleanupCooldown(row.updated_at, now);
+  if (!cooldown.eligible) return { cleaned: false, eligibleAt: cooldown.eligibleAt };
   const { error: auditError } = await db().rpc("audit_client_document_cleanup", { p_document_id: document.id });
   check(auditError);
   // Removal uses the supported Storage API. The database policy only permits
@@ -176,6 +185,7 @@ export async function cleanupStaleClientDocumentUpload(document: ClientDocument)
   check(removeError);
   const { error: completionError } = await db().rpc("record_client_document_cleanup_completed", { p_document_id: document.id });
   check(completionError);
+  return { cleaned: true };
 }
 
 export async function archiveClientDocument(documentId: string, archived = true): Promise<void> {

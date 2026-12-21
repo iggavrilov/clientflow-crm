@@ -214,6 +214,7 @@ test("synthetic administrator can upload, preview, print, download and archive a
   const retryRow = page.locator(".document-list li").filter({ hasText: retryName });
   await expect.poll(() => abortedStorageUploads, { timeout: 10_000 }).toBe(1);
   await expect(retryRow.getByRole("button", { name: "Повторить" })).toBeVisible({ timeout: 30_000 });
+  await expect(retryRow.getByRole("button", { name: "Завершить или проверить очистку" })).toBeVisible();
   await expect(page.getByRole("alert")).toContainText("Загрузка могла прерваться");
   await retryRow.getByRole("button", { name: "Повторить" }).click();
   await page.locator(".document-file-label input").setInputFiles({ name: retryName, mimeType: "application/pdf", buffer: retryBytes });

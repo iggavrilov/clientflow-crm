@@ -83,9 +83,52 @@ $env:PHASE064_CLEANUP_APPROVED_IDS = 'cdf668c7-3985-4313-a056-3dcbe905e6e1,e45c1
 npm run test:security-api -- supabase/tests/api/phase064.stale-cleanup.api.test.ts
 ```
 
-### Confirmed cleanup cooldown behavior
+### Two-stage owner runbook (December 22, 2026, Moldova time)
 
-The migration's `client_documents_touch_updated_at` trigger updates `updated_at` when stale expiry changes an `uploading` row to `failed`. The same request's subsequent audit/delete path requires the new timestamp to be older than one hour. Therefore the first UI cleanup attempt after expiry marks the fixture failed, then the audit step is still in cooldown and reports an error. A later attempt after one hour can proceed. This is a confirmed cleanup-flow usability defect; it does not weaken deletion policy or delete an object. No schema/policy migration or remote correction was made.
+Run from PowerShell in `C:\ArchiveFlowCRM\apps\web`. Keep existing ignored `SUPABASE_TEST_*` settings. No credential should be copied into a command or output. The fixture preparation script is limited to the exact three cleanup-approved IDs and transitions only naturally stale `uploading` rows to `failed`; it never deletes Storage objects.
+
+**Stage A — 22:00, expiry plus non-destructive races.** By 22:00 all five prepared rows have naturally crossed the 24-hour expiry threshold. First make sure the cleanup gate is absent and run the exact-ID expiry preflight/transition:
+
+```powershell
+Set-Location C:\ArchiveFlowCRM\apps\web
+Remove-Item Env:PHASE064_CLEANUP_APPROVED_IDS -ErrorAction SilentlyContinue
+npx supabase db query --linked --file supabase/tests/queries/phase064_read_only_reconciliation.sql
+node scripts/phase064-mark-stale-fixtures-failed.mjs
+```
+
+Before the script call, confirm the read-only output has all five exact fixture rows `uploading`, correct owner/client/request/path values, and a physical object for each. The script must report only the three manifest IDs as `failed`, with `storageDeleted: false`, and write their actual post-transition `updated_at` values and eligibility times into the manifest. Stop if it reports an identity/path/status mismatch, missing synthetic AAL2 setup, or any other error. Run only the two zero-deletion races for fixtures 1 and 2:
+
+```powershell
+$env:PHASE064_RUN_STALE_RACES = 'true'
+npm run test:security-api -- supabase/tests/api/phase064.stale-cleanup.api.test.ts -t 'retry-first|server validation'
+Remove-Item Env:PHASE064_RUN_STALE_RACES -ErrorAction SilentlyContinue
+```
+
+Expected: two tests pass; no Storage object is deleted. The first fixture remains `uploading` or becomes `failed`; the second becomes `available` with the recorded PDF SHA-256 or `failed` and inaccessible. Stop if either test fails. Stage A does not set `PHASE064_CLEANUP_APPROVED_IDS`.
+
+**Stage B — approximately 23:05, only after actual cooldown.** Do not rely on the planned clock time alone. Before setting the destructive gate, inspect the manifest's three `cleanupEligibleAfterExpiryUtc` values and run this read-only linked SQL inventory:
+
+```powershell
+npx supabase db query --linked --file supabase/tests/queries/phase064_read_only_reconciliation.sql
+```
+
+Proceed only if all three approved rows still match their exact manifest owner, client, request and Storage path; are `failed`; have `created_at` older than 24 hours and `updated_at` older than one hour plus the script's one-second eligibility margin; and each exact object exists. Confirm no unrelated, available or archived row/object is a target. Abort on any difference. The approved maximum is exactly **3 objects / 1,873 bytes**. Then run only the three destructive scenario names with the exact allowlist:
+
+```powershell
+$env:PHASE064_RUN_STALE_RACES = 'true'
+$env:PHASE064_CLEANUP_APPROVED_IDS = 'cdf668c7-3985-4313-a056-3dcbe905e6e1,e45c1d57-4fcc-432f-b9fd-d6d00a0a921c,9d363711-48e0-497f-b156-780a5919dd90'
+npm run test:security-api -- supabase/tests/api/phase064.stale-cleanup.api.test.ts -t 'races one approved cleanup|races concurrent cleanup|cleans only the approved cleanup-first'
+```
+
+Expected: three tests pass, physical deletion count is exactly one per approved scenario (at most 3 total), and repeat cleanup returns zero. Run the read-only reconciliation query again and verify only those exact three paths disappeared, their metadata remains failed, completion audits exist, and fixtures 1 and 2 plus every available/archived/unrelated object are unchanged. Clear the test gates afterward. If any assertion or preflight differs, stop; do not retry or widen the allowlist.
+
+### Cleanup cooldown workflow remediation
+
+The migration's `client_documents_touch_updated_at` trigger updates `updated_at` when stale expiry changes an `uploading` row to `failed`. The same request's subsequent audit/delete path requires the new timestamp to be older than one hour. The client now treats expiry and physical cleanup as separate steps: it expires the stale reservation, rereads the RLS-scoped row, and reports the exact next eligible time without calling the cleanup audit RPC or Storage DELETE while the cooldown is active. A later click rechecks the server row and proceeds only after the one-hour threshold plus a five-second client-clock safety margin. The database remains authoritative and can still reject a request if its clock disagrees. Repeated expiry is idempotent; the cleanup flow remains guarded by existing owner/AAL2 checks, Storage RLS and audit RPCs. No schema, policy, Edge Function or remote change was made.
+
+Deterministic coverage is in `src/features/documents/cleanup-cooldown.test.ts`: before, at, and after the strict one-hour boundary; the added safety margin; malformed timestamps; and localized pending status. The authenticated document Playwright flow also checks that the recovery action is present after a synthetic interrupted upload. Natural stale expiry and physical deletion tests remain gated until the prepared fixtures are naturally eligible and their exact approved-scope preflight passes. No fixtures were recreated or changed for this remediation.
+
+Local verification on 2026-12-21: Vitest **PASS (7 files, 38 tests)**; ESLint **PASS**; TypeScript typecheck **PASS**; production build **PASS** (Wrangler logged a sandbox `EPERM` trying to create a debug log outside the workspace, then completed both worker and client builds); `git diff --check` **PASS**. Gitleaks **BLOCKED** in this execution because its executable is not installed or on PATH; no secret scan is claimed for this remediation commit. Authenticated document Playwright and remote stale/concurrency tests were not run; the browser flow depends on remote synthetic Auth and fixture-changing acceptance operations, and the stale tests must wait for natural eligibility. The five prepared reservation/object fixtures and their manifest remain unchanged.
 
 ### Owner-side read-only reconciliation and Edge metrics
 
