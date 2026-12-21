@@ -195,3 +195,7 @@ A fresh remote history check on `archiveflow-dev` showed migration 006 as the on
 ### 2026-12-21 — Normalize Storage SDK metadata before document validation
 
 The Supabase Storage JavaScript info() response uses top-level size and contentType. The validator contract uses size and mimetype, so valid uploads were rejected as storage_metadata_mismatch. Added an explicit adapter and unit coverage instead of broadening validation or trusting client MIME metadata. The Edge Function source is corrected locally; deployment is a separate approval gate. Until then, successful document finalization remains blocked. Owner-confirmed database migration 006 remains applied; no further database migration is required for this fix.
+
+### 2026-12-21 — Deploy the validator adapter with JWT verification enabled
+
+After owner approval, deployed only validate-client-document to archiveflow-dev using the API bundler and the CLI explicit hosted-mutation confirmation. Remote listing confirmed active version 3 and verify_jwt=true. No database migration, other function, or Storage object changed. A post-deployment runtime suite could not reach Auth; lifecycle acceptance remains open.

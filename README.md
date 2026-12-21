@@ -53,3 +53,7 @@ The checksum `E7946713EB4B1F09B8E0661E0D3AC652F01530941EACD92CF478C7CC55D92A57` 
 ### Phase 06.1 status
 
 Migration 006 is owner-confirmed applied to the development project. Local database and regression checks pass, and authenticated read-only responsive/accessibility checks passed. Positive document upload/finalization is still blocked by a deployed Edge Function metadata normalization defect; the local fix is tested but awaits separate deployment approval. See [TEST_STRATEGY.md](docs/TEST_STRATEGY.md) for the detailed acceptance status. Phase 07 has not started.
+
+### Phase 06.1 acceptance update
+
+The approved document validator is active at version 3 with JWT verification enabled. Local checks pass, while authenticated document acceptance is blocked by Supabase Auth connectivity from the test environment. Phase 07 has not started. See [TEST_STRATEGY.md](docs/TEST_STRATEGY.md).

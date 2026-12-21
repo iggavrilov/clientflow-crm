@@ -337,3 +337,7 @@ Live synthetic API acceptance found that `reserve_client_document` computes the 
 ### Phase 06.1 applied-state note (2026-12-21)
 
 The owner confirmed 202612200006_phase06_document_path_integrity.sql is applied on archiveflow-dev; local and remote migration history match through migration 006. Migration 006 keeps reservation UUID and object path consistent and rejects legacy mismatches without deleting rows or Storage objects. Read-only inventory found 15 failed mismatched legacy reservations and 9 path-consistent uploading reservations; none are available or archived. Sixteen private Storage objects occupy 400 bytes by stored object metadata, with no object lacking a document row or owner mismatch. Three uploading rows have no object. These are synthetic artifacts; do not remove them without explicit owner approval and the audited recovery path.
+
+### Phase 06.1 deployment note (2026-12-21)
+
+The approved Edge Function-only deployment changed no schema or migration state. validate-client-document is active at version 3 with JWT verification enabled. The database remains at migration 006 per owner-confirmed history. Runtime uploads and document lifecycle checks remain unverified until the synthetic Auth/API environment is reachable.

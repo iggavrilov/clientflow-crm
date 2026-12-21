@@ -95,3 +95,7 @@ Migration 005 is applied to `archiveflow-dev` only. Catalog configuration checks
 ### Phase 06.1 acceptance status (2026-12-21)
 
 Private document storage protections are present in the applied database state, including AAL2/admin Storage policy checks and a 25 MiB limit. Positive file validation and lifecycle acceptance is incomplete: the deployed validator mismatches the installed Storage SDK metadata shape. A local adapter and unit test are in place; the deployment requires separate owner approval. File signature checks do not constitute malware scanning, which remains a production blocker.
+
+### Phase 06.1 post-deployment acceptance (2026-12-21)
+
+The validator metadata adapter is deployed with JWT verification enabled. Positive lifecycle validation remains unverified because Auth requests from the acceptance environment fail at network fetch. Maintain preview/download, file-format, invalid-input, concurrency, attachment, client-photo and maximum-size benchmark checks as open acceptance items.

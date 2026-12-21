@@ -99,3 +99,7 @@ Migration 006 remains the sole pending migration. A SQL review added a path-cons
 ### Phase 06.1 acceptance checkpoint (2026-12-21)
 
 Migration 006 is owner-confirmed applied and history is current. The local validator metadata-shape correction is unit-tested, but the deployed Edge Function remains at the previous implementation until separately approved deployment. Phase 06.1 is therefore PARTIAL and Phase 07 is NOT READY. Remaining gates include live successful PDF/JPEG/PNG lifecycle, file preview/print/download, metadata and association workflows, archive/restore, avatar behavior, retry/concurrency/cleanup, signed URL expiry, maximum-size benchmark, broader authenticated accessibility and service/finance attachment tests, and pgTAP.
+
+### Phase 06.1 final checkpoint update (2026-12-21)
+
+The corrected validator is deployed to the development project as active version 3 with JWT verification enabled. Local regressions pass; live Auth-dependent API and Playwright acceptance is blocked by network fetch failures. Phase 06.1 remains PARTIAL, with document workflow validation outstanding. Do not begin Phase 07 until the owner reviews the acceptance report and explicitly approves it.
