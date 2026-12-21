@@ -43,3 +43,62 @@ Keep production **NO-GO** for malware/unsafe-PDF handling, owner-specific MFA an
 - Phase 06 covered workflows are accepted; final Phase 06.3 development acceptance is **NO-GO** solely because upload-versus-stale-cleanup concurrency is still unverified.
 - Phase 07 development readiness is **NO-GO** until that security race is safely tested or separately resolved and accepted.
 - Production readiness is **NO-GO** for the production-only gates above.
+
+## Phase 06.4 fixture and concurrency preparation (2026-12-21)
+
+Five small valid synthetic PDFs were reserved and uploaded through the normal AAL2 owner path on `archiveflow-dev`. The selected client is the existing synthetic finance test client owned by synthetic `qa-admin@archiveflow.example`. All five rows are still `uploading`, with `sha256 = null`; Storage upload success and each original file SHA-256 are recorded in [`phase064-stale-cleanup.json`](../apps/web/supabase/tests/fixtures/phase064-stale-cleanup.json). The generated test never ran validation, expiry, cleanup, or deletion.
+
+| Scenario | Document ID | Request ID | Exact Storage path | Bytes | Original SHA-256 |
+| --- | --- | --- | ---: | ---: | --- |
+| Retry first vs stale expiry | `29ab17ca-2d39-45c0-a37e-83cdbd93cc6b` | `48bcdb50-56b5-4883-98d8-645c521478a8` | `dd05cf2c-8a7f-443b-b4be-41a363201924/29ab17ca-2d39-45c0-a37e-83cdbd93cc6b/content` | 625 | `0927919975c1005fde7e842582096d5c8b4dd0467d73d66f38109d2040b1c225` |
+| Validation/finalization vs stale expiry | `0cbb9eb0-0e00-4032-8565-8096a7940d4c` | `43b10cbc-aedb-423b-968a-581847f0c8bc` | `dd05cf2c-8a7f-443b-b4be-41a363201924/0cbb9eb0-0e00-4032-8565-8096a7940d4c/content` | 627 | `a6652f1b75d1537096c0ffecd945ce44c5aba3750531627cfe30e0dd796b4cf1` |
+| Cleanup vs upload/retry | `cdf668c7-3985-4313-a056-3dcbe905e6e1` | `44d02ceb-c974-4d2f-b480-33d12fc72bd0` | `dd05cf2c-8a7f-443b-b4be-41a363201924/cdf668c7-3985-4313-a056-3dcbe905e6e1/content` | 618 | `33b8fd982c378e9922c79caf3f195cefa1bd1559a70f1364029665147b517b56` |
+| Concurrent cleanup and validator | `e45c1d57-4fcc-432f-b9fd-d6d00a0a921c` | `ed78d424-f6ef-4de8-9766-1a66ed22516f` | `dd05cf2c-8a7f-443b-b4be-41a363201924/e45c1d57-4fcc-432f-b9fd-d6d00a0a921c/content` | 626 | `6d1db5ea452c247fc0dfafcde36b64e836e199d908dfcd8d2d7cf8a5e90cabe6` |
+| Cleanup first, old/fresh retry | `9d363711-48e0-497f-b156-780a5919dd90` | `89f67166-5c41-496a-90cf-4095e093d159` | `dd05cf2c-8a7f-443b-b4be-41a363201924/9d363711-48e0-497f-b156-780a5919dd90/content` | 629 | `dd3f2b5cb0fc0dac7eafa56f2cec2128f007a2d6da0d57a60dab7da1d37ab740` |
+
+All five initial DB `created_at` / `updated_at` values are between `2026-12-21 21:56:48.228664` and `21:56:51.087028` Moldova time (UTC+02:00). Each exact timestamp is in the manifest.
+
+- The stale expiry/retry race uses the strict `updated_at < now() - 24 hours` check. Earliest safe start for the first fixture is **2026-12-22 21:56:49.228 Moldova time**; for all five fixtures together, wait until **2026-12-22 21:56:53.087 Moldova time**.
+- The Storage DELETE policy and cleanup audit additionally require `updated_at < now() - 1 hour`. If expiry marks a fixture failed at its earliest stale boundary, earliest deletion eligibility for the first fixture is **2026-12-22 22:56:50.228 Moldova time**; for all three cleanup-designated fixtures together, wait until **2026-12-22 22:56:53.087 Moldova time**. These are strictly-after cutoffs with a one-second safety margin. If expiry runs later, add one hour plus one second to its actual `updated_at` time.
+
+### Prepared tests and deletion scope
+
+`phase064.stale-cleanup.api.test.ts` has a read-only baseline test plus barrier-synchronized concurrent calls. Stale-race tests require `PHASE064_RUN_STALE_RACES=true`. Deletion tests additionally require `PHASE064_CLEANUP_APPROVED_IDS` to contain the exact approved IDs; the flag is absent by default. No destructive test was run.
+
+At the natural 24-hour boundary, the owner can run `node scripts/phase064-mark-stale-fixtures-failed.mjs` from `C:\ArchiveFlowCRM\apps\web`. It verifies the exact three cleanup fixture IDs, owner/client/path, AAL2, and natural `created_at`/`updated_at` age before calling only `expire_stale_client_document_upload`; it records each server `updated_at` in the manifest and never calls Storage remove. Do this no earlier than the relevant fixture cutoff. The script must finish before calculating the one-hour cooldown; use its recorded timestamps.
+
+- Retry/expiry and validation/finalization/expiry use the first two fixtures. Expected deletion count: **0**. Available wins must retain the object and match its recorded SHA-256; expiry wins leave the object inaccessible in `failed` state. No cleanup call is made.
+- Cleanup/upload/retry uses the third fixture. The approved cleanup scope is at most its exact path; expected deletion count: **1** when the cleanup operation wins. The test rejects unrelated returned paths and verifies the failed row/completion RPC.
+- Two cleanup calls racing validation use the fourth fixture. Expected aggregate deletion count: **1**. Validation/finalization must fail once the row is failed; repeated cleanup must not delete anything else.
+- Cleanup-first/retry uses the fifth fixture. Expected deletion count is **1** on first cleanup and **0** on repeat. Reuse of the expired request ID must fail. One deterministic fresh request ID is reserved in the manifest for checking that a new request receives a different document ID/path; it creates metadata only and uploads no object.
+- Maximum planned deletion is **3 small objects / 1,873 bytes**, exactly the three cleanup-designated paths above. Fixtures 1 and 2 must not be deleted. No available, archived, or unrelated object is an eligible target.
+
+Before a later separately approved run, verify each approved row is failed, its owner/path still matches the manifest, its creation and update cutoffs have passed, and the exact Storage object exists. Afterward verify the three metadata rows remain failed, no accepted/archived row changed, expected object removals are exact, cleanup completion audit exists, and a read-only physical inventory shows no unrelated deletion.
+
+After separate approval for exactly the three IDs above and once the manifest's cooldown timestamps have elapsed, the prepared API suite can be run from `C:\ArchiveFlowCRM\apps\web` with:
+
+```powershell
+$env:PHASE064_RUN_STALE_RACES = 'true'
+$env:PHASE064_CLEANUP_APPROVED_IDS = 'cdf668c7-3985-4313-a056-3dcbe905e6e1,e45c1d57-4fcc-432f-b9fd-d6d00a0a921c,9d363711-48e0-497f-b156-780a5919dd90'
+npm run test:security-api -- supabase/tests/api/phase064.stale-cleanup.api.test.ts
+```
+
+### Confirmed cleanup cooldown behavior
+
+The migration's `client_documents_touch_updated_at` trigger updates `updated_at` when stale expiry changes an `uploading` row to `failed`. The same request's subsequent audit/delete path requires the new timestamp to be older than one hour. Therefore the first UI cleanup attempt after expiry marks the fixture failed, then the audit step is still in cooldown and reports an error. A later attempt after one hour can proceed. This is a confirmed cleanup-flow usability defect; it does not weaken deletion policy or delete an object. No schema/policy migration or remote correction was made.
+
+### Owner-side read-only reconciliation and Edge metrics
+
+The prepared aggregate/per-fixture query is [`phase064_read_only_reconciliation.sql`](../apps/web/supabase/tests/queries/phase064_read_only_reconciliation.sql). Run from local PowerShell with the existing CLI login:
+
+```powershell
+Set-Location C:\ArchiveFlowCRM\apps\web
+$env:SUPABASE_HOME = 'C:\Users\Lenovo\.supabase'
+$env:SUPABASE_TELEMETRY_DISABLED = '1'
+npx supabase db query --remote=eoqmuzqqjwxdnhyewaba --read-only --file supabase/tests/queries/phase064_read_only_reconciliation.sql
+if ($LASTEXITCODE -ne 0) { throw 'Read-only synthetic Storage reconciliation failed.' }
+```
+
+Supabase's hosted Edge Function Metrics view exposes execution time, CPU and memory; invocation logs expose per-call execution duration. These project metrics require owner Dashboard access, unavailable to this execution. See [Edge Function metrics/logging](https://supabase.com/docs/guides/functions/logging) and [resource usage](https://supabase.com/kb/troubleshooting/edge-function-monitoring-resource-usage). No function was deployed or changed.
+
+Direct server-side rejection of an over-limit object was not live-tested. The database reservation and browser checks have prior coverage; a conclusive Storage-layer test would require sending a fresh >25 MiB request, so it is deferred to avoid another large transfer. pgTAP remains BLOCKED without Docker.
