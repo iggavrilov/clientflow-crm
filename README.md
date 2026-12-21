@@ -57,7 +57,7 @@ See [contributing](CONTRIBUTING.md), [dependency license review](docs/DEPENDENCY
 
 ## Release and publication
 
-The prepared package identity is `clientflow-web` at version `0.6.0-alpha`; the proposed GitHub repository name is `clientflow-crm`. Do not publish until a license is selected and the repository/brand clearance checks in [GitHub publication readiness](docs/GITHUB_PUBLICATION.md) are resolved. No public repository, release, push, deployment, or DNS change is part of this preparation.
+The prepared package identity is `clientflow-web` at version `0.6.0-alpha`. The owner-created GitHub backup repository is [iggavrilov/clientflow-crm](https://github.com/iggavrilov/clientflow-crm); the first project push is pending a private-visibility check and safe reconciliation with GitHub's initial README commit. This repository is a private backup target, not a public release. A public release still requires license selection and name clearance as described in [GitHub publication readiness](docs/GITHUB_PUBLICATION.md).
 
 ## License
 
