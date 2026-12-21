@@ -156,8 +156,7 @@ test("synthetic administrator requires TOTP, preserves AAL2 session, and logs ou
   await expect(page.getByRole("heading", { name: "История карточки" })).toBeVisible();
   await expect(page.getByText("Добавлена услуга")).toBeVisible();
   await page.goto(`/clients/${clientId}/files`);
-  await expect(page.getByRole("heading", { name: "Файлы" })).toBeVisible();
-  await expect(page.getByText(/Раздел запланирован/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Документы клиента" })).toBeVisible();
   await page.goto(`/clients/${clientId}/finance`);
   await expect(page.getByRole("heading", { name: "Финансы" })).toBeVisible();
   await page.goto(`/clients/${clientId}/family`);

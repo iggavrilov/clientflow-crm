@@ -55,6 +55,10 @@ export function documentStorageMetadataMatches(expectedSize: number, expectedMim
   return Number.isSafeInteger(actualSize) && actualSize === expectedSize && metadata.mimetype === expectedMime;
 }
 
+export function documentStorageInfoMatches(expectedSize: number, expectedMime: DocumentMimeType, info: { size?: unknown; contentType?: unknown } | null | undefined): boolean {
+  return documentStorageMetadataMatches(expectedSize, expectedMime, info ? { size: info.size, mimetype: info.contentType } : null);
+}
+
 export async function validateDocumentFile(file: DocumentFileLike): Promise<DocumentMimeType> {
   if (!file.size || file.size > DOCUMENT_MAX_BYTES) throw new Error("Файл должен быть меньше 25 МБ.");
   if (!DOCUMENT_MIME_TYPES.includes(file.type as DocumentMimeType)) throw new Error("Поддерживаются только PDF, JPEG и PNG.");

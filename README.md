@@ -49,3 +49,7 @@ The client Files tab now has an expanded local UI for bulk selection/drag-drop, 
 Migration 005 is applied to the `archiveflow-dev` development project, but synthetic API acceptance found a document reservation UUID/path mismatch that blocks uploads. Corrective local migration 006 awaits separate approval. The latest local UI includes service/expense/payment attachment panels and metadata-based capacity estimates. Do not use real client documents; see [Phase 06.1 test status](docs/TEST_STRATEGY.md#phase-061-live-development-checkpoint-2026-12-20).
 
 The checksum `E7946713EB4B1F09B8E0661E0D3AC652F01530941EACD92CF478C7CC55D92A57` previously reported for migration 006 was superseded after review found a retry-path consistency edge case. The corrected local file now uses checksum `3E3F506F7E7E6416A38733C8B1B92392EBF9147376BA6B992B316DD61ED4213D`. A fresh remote dry run failed at Postgres authentication (SQLSTATE 28P01), so migration 006 was not applied. The approved old checksum does not authorize the revised SQL.
+
+### Phase 06.1 status
+
+Migration 006 is owner-confirmed applied to the development project. Local database and regression checks pass, and authenticated read-only responsive/accessibility checks passed. Positive document upload/finalization is still blocked by a deployed Edge Function metadata normalization defect; the local fix is tested but awaits separate deployment approval. See [TEST_STRATEGY.md](docs/TEST_STRATEGY.md) for the detailed acceptance status. Phase 07 has not started.

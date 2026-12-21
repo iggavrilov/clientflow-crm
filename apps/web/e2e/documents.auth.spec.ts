@@ -51,3 +51,37 @@ test("synthetic administrator can upload, download and archive a private documen
   await page.getByRole("button", { name: "Выйти" }).click();
   expect(baseErrors.filter(item => item.startsWith("5"))).toEqual([]);
 });
+
+test("read-only document workspace and attachment surfaces are accessible and responsive", async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
+  const clientId = env.SUPABASE_TEST_FINANCE_CLIENT_ID!;
+  await page.goto("/"); await page.evaluate(() => localStorage.clear());
+  await page.getByLabel("Электронная почта").fill(env.SUPABASE_TEST_ADMIN_EMAIL!);
+  await page.getByLabel("Пароль").fill(env.SUPABASE_TEST_ADMIN_PASSWORD!);
+  await page.getByRole("button", { name: "Войти" }).click();
+  await expect(page.getByRole("heading", { name: "Подтвердите доступ" })).toBeVisible();
+  await page.getByRole("button", { name: "Настроить или подтвердить MFA" }).click();
+  await page.getByLabel("Код из приложения-аутентификатора").fill(currentTotp(env.SUPABASE_TEST_ADMIN_TOTP_SECRET!));
+  await page.getByRole("button", { name: "Подтвердить код" }).click();
+  await expect(page.getByRole("navigation", { name: "Главная навигация" })).toBeVisible();
+
+  const routes = [
+    { path: `/clients/${clientId}/files`, heading: "Документы клиента", screenshot: "phase06-files.png" },
+    { path: `/clients/${clientId}/services`, heading: "Услуги и документы", screenshot: "phase06-service-attachments.png" },
+    { path: `/clients/${clientId}/finance`, heading: "Финансы", screenshot: "phase06-finance-attachments.png" },
+  ];
+  for (const route of routes) {
+    await page.goto(route.path);
+    if (route.heading === "Документы клиента") await expect(page.getByRole("heading", { name: route.heading })).toBeVisible();
+    else await expect(page.getByRole("link", { name: route.heading })).toBeVisible();
+    for (const width of [360, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      if (width === 1440) await page.screenshot({ path: testInfo.outputPath(route.screenshot), fullPage: true });
+    }
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => Boolean(document.activeElement && document.activeElement !== document.body && document.activeElement.getClientRects().length))).toBe(true);
+  }
+  await page.getByRole("button", { name: "Выйти" }).click();
+});

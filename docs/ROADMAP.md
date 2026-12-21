@@ -95,3 +95,7 @@ The approved Phase 06 migration 005 is applied to the development project and th
 ### Phase 06.1 preflight update
 
 Migration 006 remains the sole pending migration. A SQL review added a path-consistency check before existing reservation retry or return. This changed its checksum; the prior approval covers the earlier version only. The latest read-only dry run could not connect to Postgres due missing/invalid CLI database-password authentication. No migration was applied. See `TEST_STRATEGY.md` for current hash and exact blocker.
+
+### Phase 06.1 acceptance checkpoint (2026-12-21)
+
+Migration 006 is owner-confirmed applied and history is current. The local validator metadata-shape correction is unit-tested, but the deployed Edge Function remains at the previous implementation until separately approved deployment. Phase 06.1 is therefore PARTIAL and Phase 07 is NOT READY. Remaining gates include live successful PDF/JPEG/PNG lifecycle, file preview/print/download, metadata and association workflows, archive/restore, avatar behavior, retry/concurrency/cleanup, signed URL expiry, maximum-size benchmark, broader authenticated accessibility and service/finance attachment tests, and pgTAP.

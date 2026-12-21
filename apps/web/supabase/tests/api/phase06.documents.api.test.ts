@@ -104,7 +104,18 @@ describe("Phase 06 private document storage and authorization", () => {
       admin.functions.invoke("validate-client-document", { body: { documentId } }),
       admin.functions.invoke("validate-client-document", { body: { documentId } }),
     ]);
-    expect(concurrentValidation.every(result => result.error === null)).toBe(true);
+    const concurrentOutcomes = await Promise.all(concurrentValidation.map(async result => {
+      if (!result.error) return { ok: true };
+      const error = result.error as { name?: string; context?: Response };
+      let category = "unclassified";
+      if (error.context instanceof Response) {
+        const body = await error.context.clone().json().catch(() => null) as { error?: unknown } | null;
+        const allowed = new Set(["storage_metadata_mismatch", "storage_object_unavailable", "file_signature_mismatch", "image_dimensions_invalid", "document_finalization_failed", "document_not_validatable", "administrator_aal2_required", "document_unavailable"]);
+        if (typeof body?.error === "string" && allowed.has(body.error)) category = body.error;
+      }
+      return { ok: false, errorType: error.name ?? "unknown", status: typeof error.context?.status === "number" ? error.context.status : null, category };
+    }));
+    expect(concurrentValidation.every(result => result.error === null), JSON.stringify(concurrentOutcomes)).toBe(true);
     const signedPath = await admin.rpc("authorize_client_document_download", { p_document_id: documentId }); expect(signedPath.data).toBe(objectPath);
     const signed = await admin.storage.from(PRIVATE_DOCUMENT_BUCKET).createSignedUrl(objectPath, 60, { download: true }); expect(signed.error).toBeNull(); expect(signed.data?.signedUrl).toBeTruthy();
     expect((await secondAdmin.rpc("authorize_client_document_download", { p_document_id: documentId })).error).not.toBeNull();
@@ -120,6 +131,36 @@ describe("Phase 06 private document storage and authorization", () => {
     expect((await admin.rpc("archive_client_document", { p_document_id: documentId, p_archive: false })).error).toBeNull();
     expect((await admin.from("client_documents").select("status").eq("id", documentId).single()).data?.status).toBe("available");
   }, 90_000);
+
+  it("keeps mismatched legacy reservations failed and inaccessible", async () => {
+    const { data, error } = await admin.from("client_documents")
+      .select("id,request_id,client_id,category,custom_category_id,title,original_filename,content_type,byte_size,storage_path,status")
+      .eq("status", "failed").limit(50);
+    expect(error).toBeNull();
+    const ownerId = (await admin.auth.getUser()).data.user?.id;
+    const quarantined = data?.find(row => row.storage_path !== `${ownerId}/${row.id}/content`);
+    expect(quarantined).toBeDefined();
+    if (!quarantined) return;
+
+    const retry = await admin.rpc("reserve_client_document", {
+      p_request_id: quarantined.request_id,
+      p_client_id: quarantined.client_id,
+      p_category: quarantined.category,
+      p_original_filename: quarantined.original_filename,
+      p_content_type: quarantined.content_type,
+      p_byte_size: quarantined.byte_size,
+      p_title: quarantined.title,
+      p_custom_category_id: quarantined.custom_category_id,
+    });
+    expect(retry.error).not.toBeNull();
+    const current = await admin.from("client_documents").select("status,storage_path").eq("id", quarantined.id).single();
+    expect(current.data?.status).toBe("failed");
+    expect(current.data?.storage_path).toBe(quarantined.storage_path);
+    expect((await admin.rpc("authorize_client_document_download", { p_document_id: quarantined.id })).error).not.toBeNull();
+    expect((await admin.storage.from(PRIVATE_DOCUMENT_BUCKET).download(quarantined.storage_path)).error).not.toBeNull();
+    expect((await secondAdmin.storage.from(PRIVATE_DOCUMENT_BUCKET).download(quarantined.storage_path)).error).not.toBeNull();
+    expect((await nonAdmin.storage.from(PRIVATE_DOCUMENT_BUCKET).download(quarantined.storage_path)).error).not.toBeNull();
+  });
 
   afterAll(async () => { await Promise.all([admin?.auth.signOut(), secondAdmin?.auth.signOut(), nonAdmin?.auth.signOut()]); });
 });

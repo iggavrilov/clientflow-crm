@@ -91,3 +91,7 @@ The capacity meter compares the selected client's known file metadata size with 
 ## Phase 06.1 development acceptance status
 
 Migration 005 is applied to `archiveflow-dev` only. Catalog configuration checks passed, but synthetic runtime tests found a reservation ID/path mismatch that prevents uploads from finalizing. Corrective local migration 006 is pending separate approval; Phase 06 is not accepted. Service, expense and payment detail attachment controls and an owner-wide metadata estimate are implemented locally. The estimate is not provider quota truth. PNG/JPEG header dimensions are bounded client/server-side, while malware scanning remains unimplemented. See `TEST_STRATEGY.md` for exact status and outstanding acceptance matrix.
+
+### Phase 06.1 acceptance status (2026-12-21)
+
+Private document storage protections are present in the applied database state, including AAL2/admin Storage policy checks and a 25 MiB limit. Positive file validation and lifecycle acceptance is incomplete: the deployed validator mismatches the installed Storage SDK metadata shape. A local adapter and unit test are in place; the deployment requires separate owner approval. File signature checks do not constitute malware scanning, which remains a production blocker.

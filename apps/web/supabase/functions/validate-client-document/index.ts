@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.90.1";
-import { documentImageDimensions, documentImageDimensionsAreSafe, documentMimeFromSignature, documentStorageMetadataMatches } from "../../../src/features/documents/document-validation.ts";
+import { documentImageDimensions, documentImageDimensionsAreSafe, documentMimeFromSignature, documentStorageInfoMatches } from "../../../src/features/documents/document-validation.ts";
 
 const bucket = "archiveflow-private-documents";
 const maxBytes = 25 * 1024 * 1024;
@@ -64,7 +64,7 @@ Deno.serve(async request => {
   const serviceClient = createClient(projectUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const storage = serviceClient.storage.from(bucket);
   const { data: info, error: infoError } = await storage.info(document.storage_path);
-  if (infoError || !documentStorageMetadataMatches(document.byte_size, document.content_type, info)) {
+  if (infoError || !documentStorageInfoMatches(document.byte_size, document.content_type, info)) {
     return response(422, { error: "storage_metadata_mismatch" }, origin);
   }
   const { data: file, error: downloadError } = await storage.download(document.storage_path);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DOCUMENT_MAX_BYTES, documentImageDimensions, documentImageDimensionsAreSafe, documentMimeFromSignature, documentSha256, documentStorageMetadataMatches, validateDocumentFile } from "./document-validation";
+import { DOCUMENT_MAX_BYTES, documentImageDimensions, documentImageDimensionsAreSafe, documentMimeFromSignature, documentSha256, documentStorageInfoMatches, documentStorageMetadataMatches, validateDocumentFile } from "./document-validation";
 
 function file(name: string, type: string, bytes: number[], size = bytes.length) {
   return { name, type, size, arrayBuffer: async () => Uint8Array.from(bytes).buffer };
@@ -48,5 +48,11 @@ describe("private document validation", () => {
     expect(documentStorageMetadataMatches(12, "application/pdf", { size: "13", mimetype: "application/pdf" })).toBe(false);
     expect(documentStorageMetadataMatches(12, "application/pdf", { size: "12", mimetype: "image/png" })).toBe(false);
     expect(documentStorageMetadataMatches(12, "application/pdf", { size: 12, mimetype: "application/pdf" })).toBe(true);
+  });
+
+  it("maps the Supabase Storage info response fields before validating metadata", () => {
+    expect(documentStorageInfoMatches(41, "application/pdf", { size: 41, contentType: "application/pdf" })).toBe(true);
+    expect(documentStorageInfoMatches(41, "application/pdf", { size: 41, contentType: "image/png" })).toBe(false);
+    expect(documentStorageInfoMatches(41, "application/pdf", null)).toBe(false);
   });
 });
