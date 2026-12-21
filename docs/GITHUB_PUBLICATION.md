@@ -14,7 +14,9 @@
 
 Before the current documentation edits, the local checkout was on `main`, clean, tracked `origin/main`, and matched owner-reported HEAD `611c0a6b8ff4eef4339a05f3a10cf635929abe56`. Effective Git `user.name` exists; repository-local `user.email` is the approved GitHub noreply address. No authentication was repeated.
 
-The execution environment cannot access the owner's authenticated GitHub CLI session. GitHub Actions run status therefore remains unverified here. In the already-authenticated local PowerShell session, inspect recent checks with:
+The owner confirmed that the CI remediation commit `a461f35` was pushed to the private repository and that GitHub Actions run `50826365749` completed successfully in 1 minute 16 seconds. All workflow steps passed, including Vitest, production build, Chromium installation, and Playwright E2E. Local `main` and `origin/main` both resolve to `a461f35`; the worktree is clean. No GitHub login or token was repeated for this confirmation.
+
+For future runs, inspect recent checks in the existing authenticated local PowerShell session with:
 
 ```powershell
 gh run list --repo 'iggavrilov/clientflow-crm' --branch main --limit 10 --json databaseId,status,conclusion,workflowName,url
@@ -33,7 +35,7 @@ Wait for a specific run with `gh run watch <run-id> --repo iggavrilov/clientflow
 
 ## GitHub Actions CI
 
-CI uses official `actions/checkout@v7` and `actions/setup-node@v7`, Node.js 22 for the app, read-only `contents` permissions, no persisted checkout credentials, lockfile-based npm caching, and no Supabase secrets. The workflow runs `npm ci`, lint, typecheck, deterministic Vitest, a backend-disabled build, and backend-disabled Chromium Playwright. Full details and local monitoring commands are in [`CI.md`](CI.md). GitHub Actions results after the first push could not be read from this execution environment; owner-side verification remains necessary.
+CI uses official `actions/checkout@v7` and `actions/setup-node@v7`, Node.js 22 for the app, read-only `contents` permissions, no persisted checkout credentials, lockfile-based npm caching, and no Supabase secrets. The workflow runs `npm ci`, lint, typecheck, deterministic Vitest, a backend-disabled build, and backend-disabled Chromium Playwright. Full details and local monitoring commands are in [`CI.md`](CI.md). The owner-verified successful run for commit `a461f35` is recorded above.
 
 ## Secret scan and history remediation record
 

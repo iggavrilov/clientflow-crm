@@ -35,6 +35,8 @@ The remediation was checked on Windows with Node.js 22 in a temporary Git-index 
 
 Gitleaks v8.30.0 was downloaded from the official release, its archive checksum was verified against the release checksum file, and the verified temporary binary scanned all reachable Git history (`--all`, 43 commits) and the clean-checkout snapshot. Both scans passed with zero findings. `git diff --check` passed.
 
+After commit `a461f35`, the complete-history Gitleaks scan was repeated across all reachable refs and passed with zero findings across 44 commits. The owner confirmed GitHub Actions run `50826365749` for `a461f35` succeeded in 1 minute 16 seconds. All workflow steps passed, including Vitest, production build, Chromium installation, and Playwright E2E. Local `main` matches `origin/main` at `a461f35`.
+
 ## Checking a run
 
 From the existing authenticated local PowerShell session:

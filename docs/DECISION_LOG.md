@@ -222,3 +222,9 @@ The current product identity is ClientFlow CRM / ClientFlow, positioned for serv
 - Owner confirms the first push completed without force-push, with local and remote `main` at `611c0a6b8ff4eef4339a05f3a10cf635929abe56`, 43 commits, a clean tree, and upstream `origin/main`. The repository remains private.
 - Keep GitHub Actions within free-tier limits and isolated from `archiveflow-dev` credentials. Continue ordinary commits and non-force pushes; verify upstream HEAD after each backup.
 - Phase 06 development acceptance remains PASS for covered workflows with remaining items listed in `PHASE06_REMAINING_ACCEPTANCE.md`. The next Phase 07 scope is planning-only; no Phase 07 implementation or remote Supabase mutation is authorized.
+
+### 2026-12-21 — Accept private GitHub Actions CI remediation
+
+- The owner accepted CI commit `a461f35` after confirming private repository `iggavrilov/clientflow-crm` and successful run `50826365749` (1 minute 16 seconds). All workflow steps passed, including Vitest, production build, Chromium installation, and Playwright E2E.
+- The owner-verified run matches local and remote `main` at `a461f35`. CI uses no Supabase secrets or development database access. Do not repeat GitHub setup, authentication, history remediation, or CI troubleshooting.
+- This records GitHub/CI acceptance only. Phase 06 remaining stabilization items and production blockers remain as listed in the Phase 06 acceptance and production checklist.

@@ -134,3 +134,8 @@ The API deletion assertion defect is corrected and the synthetic regression pass
 - **NO-GO — Phase 07 development readiness checkpoint.** Upload-versus-stale-cleanup concurrency, physical storage reconciliation and attachment controls inside the service/finance rows need follow-up before the next phase starts. Phase 07 was not started.
 - **NO-GO — production readiness.** Malware scanning/PDF handling, owner MFA/recovery, backups and restore drills, retention/cleanup operations, provider quota monitoring, incident/privacy response and pgTAP in a permitted environment remain outstanding. Docker is prohibited; no paid service was introduced.
 - No migration 005/006 reapplication, new migration, remote policy change, Edge Function deployment, account modification or object deletion occurred.
+
+### Phase 06 CI remediation acceptance supplement (2026-12-21)
+
+- **PASS — private GitHub backup and CI remediation.** The owner verified that commit `a461f35` is present on private `iggavrilov/clientflow-crm` and that run `50826365749` succeeded in 1 minute 16 seconds. All steps passed, including npm tests, production build, Chromium setup, and Playwright E2E. Local and remote `main` match at `a461f35`.
+- This result does not close Phase 06 document stabilization gaps above or change the NO-GO Phase 07 development and production readiness decisions.
