@@ -1,7 +1,8 @@
 {
-  "name": "archiveflow-web",
+  "name": "clientflow-web",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.6.0-alpha",
+  "description": "Open-source, client-centric CRM for managing clients, cases, services, documents, and finances. Built with React, TypeScript, Supabase, and Playwright.",
   "type": "module",
   "scripts": {
     "dev": "vite",

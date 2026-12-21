@@ -1,33 +1,54 @@
-# ArchiveFlow CRM
+# ClientFlow CRM
 
-Local foundation for a private archival research CRM and an isolated synthetic-data portfolio demo. The owner authorized one dedicated Supabase Free development project; no production data or deployment is connected.
+**Clients. Services. Documents. Finance.**
+
+Client-centric CRM for managing clients, cases, services, documents, and finances. Built with React, TypeScript, Supabase, and Playwright. Open-source publication is planned after a license and name clearance are selected.
+
+ClientFlow is designed for service-based businesses. Archival research and document services are its first real-world business use case; the shared CRM concepts are intended to work for other professional services too.
 
 ## Status
 
-Phase 03 client and incoming-request workflows, Phase 04 client workspace, and Phase 05 client financial management are accepted for development on `archiveflow-dev`. The approved Phase 04 and Phase 05 migrations are applied. Synthetic API/security and authenticated browser acceptance passed, with remaining partial checks and blockers documented in the test strategy. Files and Family Tree remain planned surfaces. Production readiness is not approved. See [requirements](docs/REQUIREMENTS.md), [database design](docs/DATABASE_DESIGN.md), [security](docs/SECURITY.md), [test strategy](docs/TEST_STRATEGY.md), and [roadmap](docs/ROADMAP.md).
+The client, inquiry, case, finance, and private document workflows have development acceptance for the covered scenarios. Current test results and remaining limitations are in [TEST_STRATEGY.md](docs/TEST_STRATEGY.md). Production readiness is not approved. Phase 07 has not started.
 
-## Local prerequisites
+## Product
 
-Node.js 22.21.1 and npm 10.9.4 were used. Owner confirmed dependencies and `package-lock.json` are present. Run `npm ci` from `apps/web` to reproduce; no pending esbuild/workerd scripts have been approved. Do not put secrets or customer data in this repository.
+- Client records, multiple contacts, search, duplicate review, archive and restore.
+- Incoming requests, case/service workflows, follow-up, and status history.
+- Private document upload, validation, preview, download, print, client photos, and links to service and finance records.
+- Client-centered finance with expenses, payments, allocations, and currency-separated totals.
+- Russian-language interface, with English and Romanian planned.
 
-## Development
+The current application uses a single-owner workspace. Supabase RLS and AAL2 enforce access; route visibility is not an authorization boundary. Only synthetic records and files are permitted for development acceptance.
 
-From `apps/web`, run `npm run dev -- --host 127.0.0.1` for the local Vite/Workers runtime, `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:e2e`, or `npm run build`. Local Supabase values belong in ignored `.env.local`; copy names from `.env.example` and use only a publishable key. Default locale is Russian. Database RLS plus MFA AAL2, not frontend route state, authorizes CRM data. See [security](docs/SECURITY.md) for environment status and migration procedure.
+## Local development
 
-## Privacy
+Requirements: Node.js 22 and npm. From `apps/web`:
 
-Use synthetic records only. Never commit `.env` files, exports, backups, uploaded documents, or real customer information. See [security](docs/SECURITY.md), [privacy](docs/PRIVACY.md), and [backup/recovery](docs/BACKUP_RECOVERY.md).
+```powershell
+npm ci
+npm run dev -- --host 127.0.0.1
+```
 
-## Finance acceptance
+Copy variable names from `.env.example` into the ignored local environment file used by the app. Use only the Supabase publishable key; never put a service-role or secret key in frontend configuration.
 
-Phase 05 financial migrations are applied to the development project only. Financial records use exact decimal/minor-unit arithmetic, remain currency-separated, and require administrator AAL2 for writes. The feature does not provide payment processing, tax compliance, or production readiness. See [database design](docs/DATABASE_DESIGN.md) and [test strategy](docs/TEST_STRATEGY.md).
+```powershell
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npm run test:e2e
+```
 
-## Phase 06 document management status
+Authenticated API and Playwright suites require the approved synthetic development configuration. See [TEST_STRATEGY.md](docs/TEST_STRATEGY.md) before running them. Do not install Docker for this project unless the owner changes that restriction.
 
-Migrations 005 and 006 are owner-confirmed applied to the development project `archiveflow-dev` (`eoqmuzqqjwxdnhyewaba`). The approved `validate-client-document` Edge Function is active with JWT verification enabled. The Files workspace supports synthetic PDF/JPEG/PNG upload, preview, download, print, metadata, archive/restore, client photos, and service/expense/payment associations. Phase 06.2 API and browser acceptance passed for covered workflows; remaining development gaps and production requirements are recorded in [TEST_STRATEGY.md](docs/TEST_STRATEGY.md). No production readiness is implied. Use synthetic files only.
+## Architecture and security
 
-Latest covered checks: API (4 files / 7 tests), unit (6 files / 25 tests), document Playwright (2), security Playwright (1), finance Playwright (1), backend-disabled Playwright (1), typecheck, lint, and production build. A synthetic 25 MiB PDF passed server validation and download hash verification. Provider-level physical Storage consumption remains unknown; database metadata totals are documented in the test strategy. Phase 07 has not started.
+See [architecture](docs/ARCHITECTURE.md), [requirements](docs/REQUIREMENTS.md), [security](docs/SECURITY.md), [database design](docs/DATABASE_DESIGN.md), and [backup/recovery](docs/BACKUP_RECOVERY.md). The existing development Supabase project is `archiveflow-dev`; migrations, Storage, auth accounts, and deployed function identifiers are preserved for compatibility.
+
+## Release and publication
+
+The prepared package identity is `clientflow-web` at version `0.6.0-alpha`; the proposed GitHub repository name is `clientflow-crm`. Do not publish until a license is selected and the repository/brand clearance checks in [GitHub publication readiness](docs/GITHUB_PUBLICATION.md) are resolved. No public repository, release, push, deployment, or DNS change is part of this preparation.
 
 ## License
 
-No license has been selected. Do not assume reuse rights until one is added.
+No license has been selected. Until a license is added, users should not assume permission to reuse, modify, or redistribute this source.

@@ -100,7 +100,7 @@ async function elevateToAal2(authClient: SupabaseClient, secret: string, factorI
   expect(aal2.data.currentLevel).toBe("aal2");
 }
 
-describe("ArchiveFlow Supabase security API", () => {
+describe("ClientFlow Supabase security API", () => {
   beforeAll(async () => {
     requireEnv();
     const anonymous = client();

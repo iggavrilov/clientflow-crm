@@ -211,3 +211,7 @@ Client photo upload, replacement and removal use the same accepted-document life
 ### 2026-12-21 — Record signed URL behavior after archive
 
 Archive prevents new calls to the document download authorization RPC, but a signed URL issued before archive remains valid until its configured 60-second expiry. Preserve the short TTL and disclose this bounded residual window in development/production security review. No attempt was made to change policy or signed URL duration remotely.
+
+### 2026-12-21 — Rebrand product identity as ClientFlow CRM
+
+The current product identity is ClientFlow CRM / ClientFlow, positioned for service-based businesses. Archival research and document services remain its first real-world use case. Update user-facing branding, package identity (`clientflow-web`), and planned release metadata (`v0.6.0-alpha`) while retaining the existing local path, Supabase project, applied migration history, database/storage identifiers, auth accounts, and secrets. Do not rewrite historical decision or acceptance records. Public release remains blocked on license selection and repository/name/trademark clearance; this local rebrand does not publish or push anything.

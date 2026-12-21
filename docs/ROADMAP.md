@@ -1,8 +1,8 @@
 # Roadmap
 
-## MVP scope
+## ClientFlow MVP scope
 
-Owner-only CRM with clients/contacts, lead history, orders/stages, institution directory, tasks, private document metadata/storage, payments/expenses with exact arithmetic, basic dashboard, Russian/English/Romanian foundation, audit, access controls, and backup/export workflow.
+Client-centric CRM for service businesses with clients/contacts, incoming requests and status history, cases/services, a private document workspace, payments/expenses with exact arithmetic, dashboard, Russian/English/Romanian foundation, audit, access controls, and backup/export workflow. Archival research/document services are the initial use case. The current deployment remains a single-owner workspace; broader positioning does not imply multi-tenant or production readiness.
 
 ## Prioritized backlog
 

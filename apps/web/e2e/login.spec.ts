@@ -17,6 +17,9 @@ test.afterAll(async () => { await viteServer?.close(); });
 
 test("login page is closed and accessible when backend is not configured", async ({ page }) => {
   await page.goto("/");
+  await expect(page).toHaveTitle("ClientFlow CRM");
+  await expect(page.getByText("CLIENTFLOW CRM", { exact: true })).toBeVisible();
+  await expect(page.getByText("Clients. Services. Documents. Finance.", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Добро пожаловать" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Войти" })).toBeDisabled();
   await expect(page.getByLabel("Электронная почта")).toBeVisible();

@@ -60,7 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         let factorId = verified?.id;
         let qrCode: string | undefined;
         if (!factorId) {
-          const { data, error } = await client.auth.mfa.enroll({ factorType: "totp", friendlyName: "ArchiveFlow owner" });
+          const { data, error } = await client.auth.mfa.enroll({ factorType: "totp", friendlyName: "ClientFlow owner" });
           if (error) return null;
           factorId = data.id;
           qrCode = data.totp.qr_code;

@@ -1,8 +1,8 @@
-# ArchiveFlow CRM Requirements — Current Scope
+# ClientFlow CRM Requirements — Current Scope
 
 ## Scope
 
-Implement owner-scoped, AAL2-protected client and incoming-request workflows in the Russian CRM interface. Database authorization remains authoritative; browser route visibility is not a security boundary. Use only synthetic data during development and target `archiveflow-dev` for any later approved integration test.
+ClientFlow is a client-centric CRM for service-based businesses, with archival research and document services as its first real-world use case. The current implementation provides owner-scoped, AAL2-protected client, incoming-request, case, document, and financial workflows in the Russian interface. Database authorization remains authoritative; browser route visibility is not a security boundary. Use only synthetic data during development and target `archiveflow-dev` for any later approved integration test. Earlier phase sections below are preserved as dated acceptance history; current Phase 06.2 status is in `TEST_STRATEGY.md`.
 
 ## Clients
 

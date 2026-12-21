@@ -263,6 +263,10 @@ The owner confirmed migration 006 applied on the exact development project; no m
 
 The corrected validate-client-document function is deployed to archiveflow-dev as active version 3 with JWT verification enabled. The deployment did not alter database policies or other functions. Catalog-level AAL2, admin, RLS and audit checks are recorded above. Authenticated runtime validation after deployment is BLOCKED because Auth health and synthetic sign-in requests fail at network fetch in this execution environment. No claim of positive upload or full runtime security acceptance is made.
 
+## ClientFlow rebrand compatibility note (2026-12-21)
+
+The product's visible name is now ClientFlow CRM. Rebranding does not rename or alter the `archiveflow-dev` Supabase project, project reference, applied migrations, schema, Storage bucket/policies, Edge Function, test-account email domains, credentials, or local environment variable names. Existing acceptance and decision records retain their original historical branding. The local checkout remains `C:\ArchiveFlowCRM`; see [GitHub publication readiness](GITHUB_PUBLICATION.md) for the other retained legacy identifiers and public-release blockers.
+
 ## Phase 06.1 Storage deletion regression — 2026-12-21
 
 Authenticated Storage DELETE responses must be judged by whether an object was actually removed, not only by the SDK `error` field. For accepted or archived documents, the synthetic API suite treats a no-error empty result as an RLS denial and independently re-reads document status/SHA-256 and downloads the file to verify bytes. It rejects a successful response containing any deleted object. The policy permits cleanup only for an owned failed upload after its cooldowns; accepted and archived documents are not physically deletable through normal authenticated access. This evidence is development-only and does not establish production security acceptance. No policy changes were made.

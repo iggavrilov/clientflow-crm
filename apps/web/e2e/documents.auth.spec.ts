@@ -24,7 +24,7 @@ function currentTotp(secret: string) {
 }
 
 function syntheticPdfBytes() {
-  const stream = "BT /F1 18 Tf 72 720 Td (Synthetic ArchiveFlow CRM test) Tj ET";
+  const stream = "BT /F1 18 Tf 72 720 Td (Synthetic ClientFlow CRM test) Tj ET";
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",

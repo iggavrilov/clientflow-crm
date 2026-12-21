@@ -100,7 +100,7 @@ async function enrollAndVerify(label, email, expectedId, password, secretKey, fa
     let secret = env[secretKey];
     let factorId = env[factorKey];
     if (!secret || !factorId) {
-      const enrolled = await client.auth.mfa.enroll({ factorType: "totp", friendlyName: `ArchiveFlow synthetic ${label}` });
+      const enrolled = await client.auth.mfa.enroll({ factorType: "totp", friendlyName: `ClientFlow synthetic ${label}` });
       if (enrolled.error) throw new Error(`${label}: TOTP enrollment failed (${enrolled.error.code ?? "Auth error"})`);
       secret = enrolled.data.totp.secret;
       factorId = enrolled.data.id;
