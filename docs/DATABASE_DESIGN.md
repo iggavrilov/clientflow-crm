@@ -341,3 +341,7 @@ The owner confirmed 202612200006_phase06_document_path_integrity.sql is applied 
 ### Phase 06.1 deployment note (2026-12-21)
 
 The approved Edge Function-only deployment changed no schema or migration state. validate-client-document is active at version 3 with JWT verification enabled. The database remains at migration 006 per owner-confirmed history. Runtime uploads and document lifecycle checks remain unverified until the synthetic Auth/API environment is reachable.
+
+## Phase 06.2 current acceptance state (2026-12-21)
+
+Superseding earlier historical checkpoints: owner-confirmed migration history is through 006, and no migration was applied in this acceptance pass. Association writes/removals were exercised through guarded RPCs for services, expenses, and payments; document archive/restore preserved active associations. The owner-scoped database metadata sum is 26,239,930 bytes across 127 rows, not a provider Storage usage figure. Physical bucket inventory and orphan reconciliation remain outstanding; accepted synthetic objects were retained.

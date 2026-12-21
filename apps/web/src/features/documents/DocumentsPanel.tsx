@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
-import { archiveClientDocument, cleanupStaleClientDocumentUpload, createCustomDocumentCategory, createClientDocumentSignedUrl, getClientDocumentAssociationOptions, getDocumentAssociations, getClientDocuments, getCustomDocumentCategories, getOwnerDocumentStorageSummary, setClientDocumentAssociation, updateClientDocumentMetadata, uploadClientDocument, type ClientDocument, type CustomDocumentCategory, type OwnerDocumentStorageSummary } from "./documents-api";
+import { archiveClientDocument, cleanupStaleClientDocumentUpload, createCustomDocumentCategory, createClientDocumentSignedUrl, getClientDocumentAssociationOptions, getDocumentAssociations, getClientDocuments, getCustomDocumentCategories, getOwnerDocumentStorageSummary, setClientDocumentAssociation, updateClientDocumentMetadata, uploadClientDocument, CLIENT_DOCUMENTS_CHANGED_EVENT, type ClientDocument, type CustomDocumentCategory, type OwnerDocumentStorageSummary } from "./documents-api";
 import { validateDocumentFile, type DocumentCategory } from "./document-validation";
 import { DocumentViewer } from "./DocumentViewer";
 
@@ -59,6 +59,16 @@ export function DocumentsPanel({ clientId, archivedClient }: { clientId: string;
       .catch(() => { if (active) setError("Не удалось загрузить документы. Проверьте подключение и уровень MFA."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
+  }, [clientId]);
+  useEffect(() => {
+    function handleDocumentChange(event: Event) {
+      const changedClientId = (event as CustomEvent<{ clientId?: string }>).detail?.clientId;
+      if (changedClientId !== clientId) return;
+      void getClientDocuments(clientId).then(setDocuments).catch(() => setError("Не удалось обновить список документов клиента."));
+      void getOwnerDocumentStorageSummary().then(setOwnerStorage).catch(() => setOwnerStorageError("Не удалось обновить расчёт использования места."));
+    }
+    window.addEventListener(CLIENT_DOCUMENTS_CHANGED_EVENT, handleDocumentChange);
+    return () => window.removeEventListener(CLIENT_DOCUMENTS_CHANGED_EVENT, handleDocumentChange);
   }, [clientId]);
   useEffect(() => { void getCustomDocumentCategories().then(setCustomCategories).catch(() => setError("Не удалось загрузить пользовательские категории.")); }, []);
   useEffect(() => { localStorage.setItem("archiveflow-document-budget-gib", String(budgetGiB)); }, [budgetGiB]);

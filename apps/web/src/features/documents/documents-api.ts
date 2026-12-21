@@ -3,6 +3,10 @@ import { supabasePublishableKey, supabaseUrl } from "../../security/config";
 import type { DocumentCategory, DocumentMimeType } from "./document-validation";
 
 export const PRIVATE_DOCUMENT_BUCKET = "archiveflow-private-documents";
+export const CLIENT_DOCUMENTS_CHANGED_EVENT = "archiveflow-client-documents-changed";
+export function notifyClientDocumentsChanged(clientId: string) {
+  window.dispatchEvent(new CustomEvent(CLIENT_DOCUMENTS_CHANGED_EVENT, { detail: { clientId } }));
+}
 export type ClientDocument = {
   id: string;
   request_id: string;

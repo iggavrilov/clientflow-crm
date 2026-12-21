@@ -203,3 +203,11 @@ After owner approval, deployed only validate-client-document to archiveflow-dev 
 ### 2026-12-21 — Verify Storage deletion outcomes by object integrity
 
 The prior API test assumed that every denied Storage DELETE must return a non-null error. Storage RLS can hide a target object while returning no error and an empty deletion list. Retain the same strict security requirement by checking the returned deletion count and independently verifying document state and downloaded SHA-256 after attempts from owner AAL2 admin, another AAL2 admin, non-admin, anonymous, and owner AAL1 sessions. Archive is also checked. No RLS policy or grant was broadened; no object was deleted. This is a test correction backed by integrity checks, not a security-policy change.
+
+### 2026-12-21 — Refresh document inventory after avatar link changes
+
+Client photo upload, replacement and removal use the same accepted-document lifecycle. Previously, the client header updated while the Files list and its capacity estimate stayed stale until reload. ClientAvatar now emits a same-client document-change event after successful link mutations; the Files panel refreshes metadata and its estimate. Accepted photo files remain retained when the avatar link is replaced or removed.
+
+### 2026-12-21 — Record signed URL behavior after archive
+
+Archive prevents new calls to the document download authorization RPC, but a signed URL issued before archive remains valid until its configured 60-second expiry. Preserve the short TTL and disclose this bounded residual window in development/production security review. No attempt was made to change policy or signed URL duration remotely.

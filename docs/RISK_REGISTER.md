@@ -14,3 +14,6 @@
 | R10 | Vendor pricing/free quota changes invalidate zero-cost target | Medium / High | Recheck costs before activation; alerts/quotas; exportable Postgres and object manifest | Owner; quarterly and before deploy |
 | R11 | Project grants or Auth settings permit public signup/anonymous access | Medium / Critical | Verify Data API, automatic grants, signup, MFA; explicit-grant migration and direct API deny tests | Owner; before any account/data |
 | R12 | AAL1 session or frontend allowlist bypass reaches CRM data | Medium / Critical | RLS `is_admin()` enforces `aal2` and protected profile role; verify direct PostgREST requests | Owner; after migration |
+
+| R13 | A signed download URL issued before archive remains usable until its one-minute expiration | Low / High | Keep the short TTL; block new authorization after archive; review link leakage and expiry before production | Owner; before production acceptance |
+| R14 | Database metadata byte sums do not equal provider object usage and may miss orphans | Medium / High | Obtain a permitted provider-level quota monitor and audited reconciliation procedure; do not delete during tests | Owner; before production data |

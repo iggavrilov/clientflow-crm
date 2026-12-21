@@ -20,4 +20,12 @@ Free managed tiers do not provide a sufficient assumption of durable recovery. S
 
 Document RPO/RTO with the owner before production. Practice provider migration using standard Postgres dumps and object manifests. A no-cost destination is not guaranteed: storage, bandwidth, encryption, and manual effort may create future costs.
 
-Phase 06 adds a private document bucket only in the local migration draft. Before a remote apply or any production use, define an encrypted object export and checksum manifest, include archived objects and metadata, and test restore of both rows and files with RLS/signed-link checks. No remote bucket has been created for Phase 06.
+Phase 06.1 migrations and the private document bucket are applied to the development project only. This does not provide a production backup. Before production use, define an encrypted object export and checksum manifest, include archived objects and metadata, and test restore of both rows and files with RLS/signed-link checks. No production bucket or production deployment is approved.
+
+## Phase 06.2 development evidence and production gate
+
+The development target now has an applied private-document schema and validated synthetic document workflows. Current tests confirm file SHA-256 for PDF/JPG/JPEG/PNG downloads, one 25 MiB accepted object, association persistence, signed-link expiry and archive behavior. One-minute signed links issued before archival are not revoked by archival and may work until expiry.
+
+A 2026-12-21 read-only synthetic metadata sum is 26,239,930 recorded bytes across 127 rows. This is not exact physical bucket usage and does not count orphan Storage objects or prove every row has an object. No cleanup was performed. The CLI-based catalog query was blocked by a local Supabase telemetry file permission error; no credentials were requested.
+
+Before production, require a permitted, independently verified database and private-object export/restore drill, checksum manifest, exact provider quota/usage monitor, retention and audited cleanup procedure, and incident/privacy response review. These are production requirements, not claims of current capability.

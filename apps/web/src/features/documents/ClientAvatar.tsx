@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent } from "react";
-import { createClientDocumentSignedUrl, getClientAvatar, setClientAvatar, uploadClientDocument } from "./documents-api";
+import { createClientDocumentSignedUrl, getClientAvatar, notifyClientDocumentsChanged, setClientAvatar, uploadClientDocument } from "./documents-api";
 import { validateDocumentFile } from "./document-validation";
 
 export function ClientAvatar({ clientId, clientName, disabled }: { clientId: string; clientName: string; disabled: boolean }) {
@@ -44,6 +44,7 @@ export function ClientAvatar({ clientId, clientName, disabled }: { clientId: str
       const type = await validateDocumentFile(candidate);
       const documentId = await uploadClientDocument(clientId, "client_photo", candidate, type);
       await setClientAvatar(clientId, documentId);
+      notifyClientDocumentsChanged(clientId);
       const urlResult = await createClientDocumentSignedUrl(documentId);
       const imageResponse = await fetch(urlResult, { cache: "no-store", credentials: "omit" });
       if (!imageResponse.ok) throw new Error("Фото загружено, но просмотр временно недоступен.");
@@ -58,7 +59,7 @@ export function ClientAvatar({ clientId, clientName, disabled }: { clientId: str
   async function remove() {
     if (!window.confirm("Убрать фотографию из заголовка клиента? Принятый файл останется в закрытом хранилище.")) return;
     setBusy(true); setError("");
-    try { await setClientAvatar(clientId, null); setUrl(""); }
+    try { await setClientAvatar(clientId, null); notifyClientDocumentsChanged(clientId); setUrl(""); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Не удалось убрать фотографию."); }
     finally { setBusy(false); }
   }

@@ -16,6 +16,7 @@ const config = {
   secondPassword: process.env.SUPABASE_TEST_SECOND_ADMIN_PASSWORD ?? env.SUPABASE_TEST_SECOND_ADMIN_PASSWORD,
   secondTotp: process.env.SUPABASE_TEST_SECOND_ADMIN_TOTP_SECRET ?? env.SUPABASE_TEST_SECOND_ADMIN_TOTP_SECRET,
   secondFactor: process.env.SUPABASE_TEST_SECOND_ADMIN_TOTP_FACTOR_ID ?? env.SUPABASE_TEST_SECOND_ADMIN_TOTP_FACTOR_ID,
+  secondClientId: process.env.SUPABASE_TEST_SECOND_ADMIN_CLIENT_ID ?? env.SUPABASE_TEST_SECOND_ADMIN_CLIENT_ID,
   nonAdminEmail: process.env.SUPABASE_TEST_NONADMIN_EMAIL ?? env.SUPABASE_TEST_NONADMIN_EMAIL,
   nonAdminPassword: process.env.SUPABASE_TEST_NONADMIN_PASSWORD ?? env.SUPABASE_TEST_NONADMIN_PASSWORD,
   clientId: process.env.SUPABASE_TEST_FINANCE_CLIENT_ID ?? env.SUPABASE_TEST_FINANCE_CLIENT_ID,
@@ -127,6 +128,10 @@ describe("Phase 06 private document storage and authorization", () => {
     expect(concurrentValidation.every(result => result.error === null), JSON.stringify(concurrentOutcomes)).toBe(true);
     const signedPath = await admin.rpc("authorize_client_document_download", { p_document_id: documentId }); expect(signedPath.data).toBe(objectPath);
     const signed = await admin.storage.from(PRIVATE_DOCUMENT_BUCKET).createSignedUrl(objectPath, 60, { download: true }); expect(signed.error).toBeNull(); expect(signed.data?.signedUrl).toBeTruthy();
+    const shortLived = await admin.storage.from(PRIVATE_DOCUMENT_BUCKET).createSignedUrl(objectPath, 2, { download: true });
+    expect(shortLived.error).toBeNull(); expect((await fetch(shortLived.data!.signedUrl)).ok).toBe(true);
+    await new Promise(resolve => setTimeout(resolve, 2500));
+    expect((await fetch(shortLived.data!.signedUrl)).ok).toBe(false);
     expect((await secondAdmin.rpc("authorize_client_document_download", { p_document_id: documentId })).error).not.toBeNull();
     expect((await admin.from("client_documents").update({ status: "failed" }).eq("id", documentId)).error).not.toBeNull();
     expect((await admin.from("client_documents").delete().eq("id", documentId)).error).not.toBeNull();
@@ -158,7 +163,11 @@ describe("Phase 06 private document storage and authorization", () => {
     const audit = await admin.from("audit_events").select("action,metadata").eq("target_type", "client_document").eq("target_id", documentId);
     expect(audit.error).toBeNull(); expect(audit.data?.some(row => row.action === "download_authorized")).toBe(true);
     expect(JSON.stringify(audit.data)).not.toContain("SYNTHETIC_PHASE06_RECORD.pdf");
+    const archiveTimeSigned = await admin.storage.from(PRIVATE_DOCUMENT_BUCKET).createSignedUrl(objectPath, 60, { download: true });
+    expect(archiveTimeSigned.error).toBeNull();
     expect((await admin.rpc("archive_client_document", { p_document_id: documentId, p_archive: true })).error).toBeNull();
+    // Already-issued signed URLs remain usable only until their short expiry.
+    expect((await fetch(archiveTimeSigned.data!.signedUrl)).ok).toBe(true);
     expect((await admin.rpc("authorize_client_document_download", { p_document_id: documentId })).error).not.toBeNull();
     expect((await admin.from("client_documents").select("status").eq("id", documentId).single()).data?.status).toBe("archived");
     await expectStorageDeleteDenied(admin, objectPath, "owner-admin-aal2-archived");
@@ -206,6 +215,134 @@ describe("Phase 06 private document storage and authorization", () => {
     expect((await secondAdmin.storage.from(PRIVATE_DOCUMENT_BUCKET).download(quarantined.storage_path)).error).not.toBeNull();
     expect((await nonAdmin.storage.from(PRIVATE_DOCUMENT_BUCKET).download(quarantined.storage_path)).error).not.toBeNull();
   });
+
+  it("attaches and detaches service, expense, and payment records without crossing clients or owners", async () => {
+    const existingService = await admin.from("client_service_items").select("id").eq("client_id", config.clientId).eq("title", "SYNTHETIC_PHASE062_DOCUMENT_ASSOC_SERVICE").limit(1).maybeSingle();
+    expect(existingService.error).toBeNull();
+    let serviceId = existingService.data?.id;
+    if (!serviceId) {
+      const created = await admin.rpc("create_client_service_item", { p_client_id: config.clientId, p_title: "SYNTHETIC_PHASE062_DOCUMENT_ASSOC_SERVICE", p_category: "document" });
+      if (created.error) throw created.error;
+      serviceId = created.data;
+    }
+
+    const existingExpense = await admin.from("client_financial_expenses").select("id").eq("client_id", config.clientId).eq("description", "SYNTHETIC_PHASE062_DOCUMENT_ASSOC_EXPENSE").limit(1).maybeSingle();
+    expect(existingExpense.error).toBeNull();
+    let expenseId = existingExpense.data?.id;
+    if (!expenseId) {
+      const created = await admin.rpc("create_client_financial_expense", { p_client_id: config.clientId, p_service_item_id: serviceId, p_category: "other", p_description: "SYNTHETIC_PHASE062_DOCUMENT_ASSOC_EXPENSE", p_amount: "1.00", p_currency: "EUR", p_expense_date: "2026-12-21", p_paid_at: null, p_institution_or_recipient: null, p_payer: "owner", p_reimbursement_required: false, p_included_in_service_price: false, p_status: "planned" });
+      if (created.error) throw created.error;
+      expenseId = created.data;
+    }
+
+    const existingPayment = await admin.from("client_financial_payments").select("id").eq("client_id", config.clientId).eq("transaction_reference", "SYNTHETIC_PHASE062_DOCUMENT_ASSOC_PAYMENT").limit(1).maybeSingle();
+    expect(existingPayment.error).toBeNull();
+    let paymentId = existingPayment.data?.id;
+    if (!paymentId) {
+      const created = await admin.rpc("record_client_financial_payment", { p_client_id: config.clientId, p_direction: "receipt", p_payment_type: "other", p_amount: "1.00", p_currency: "EUR", p_payment_date: "2026-12-21", p_payment_method: "cash", p_transaction_reference: "SYNTHETIC_PHASE062_DOCUMENT_ASSOC_PAYMENT" });
+      if (created.error) throw created.error;
+      paymentId = created.data;
+    }
+
+    const existingCrossClient = await admin.from("clients").select("id").eq("first_name", "SYNTHETIC_PHASE062_CROSSCLIENT").limit(1).maybeSingle();
+    expect(existingCrossClient.error).toBeNull();
+    let crossClientId = existingCrossClient.data?.id;
+    if (!crossClientId) {
+      const created = await admin.rpc("create_client_with_contacts", { p_client: { first_name: "SYNTHETIC_PHASE062_CROSSCLIENT", case_workflow_key: "document_request" }, p_contacts: [] });
+      if (created.error) throw created.error;
+      crossClientId = created.data;
+    }
+    const crossClientService = await admin.from("client_service_items").select("id").eq("client_id", crossClientId).eq("title", "SYNTHETIC_PHASE062_CROSSCLIENT_SERVICE").limit(1).maybeSingle();
+    expect(crossClientService.error).toBeNull();
+    let crossClientServiceId = crossClientService.data?.id;
+    if (!crossClientServiceId) {
+      const created = await admin.rpc("create_client_service_item", { p_client_id: crossClientId, p_title: "SYNTHETIC_PHASE062_CROSSCLIENT_SERVICE", p_category: "document" });
+      if (created.error) throw created.error;
+      crossClientServiceId = created.data;
+    }
+
+    const secondOwnerService = await secondAdmin.from("client_service_items").select("id").eq("client_id", config.secondClientId).eq("title", "SYNTHETIC_PHASE062_CROSSOWNER_SERVICE").limit(1).maybeSingle();
+    expect(secondOwnerService.error).toBeNull();
+    let secondOwnerServiceId = secondOwnerService.data?.id;
+    if (!secondOwnerServiceId) {
+      const created = await secondAdmin.rpc("create_client_service_item", { p_client_id: config.secondClientId, p_title: "SYNTHETIC_PHASE062_CROSSOWNER_SERVICE", p_category: "document" });
+      if (created.error) throw created.error;
+      secondOwnerServiceId = created.data;
+    }
+
+    for (const [targetType, targetId] of [["service", serviceId], ["expense", expenseId], ["payment", paymentId]] as const) {
+      expect((await admin.rpc("set_client_document_association", { p_document_id: documentId, p_target_type: targetType, p_target_id: targetId, p_attached: true })).error).toBeNull();
+      // Duplicate requests must not create duplicate active links.
+      expect((await admin.rpc("set_client_document_association", { p_document_id: documentId, p_target_type: targetType, p_target_id: targetId, p_attached: true })).error).toBeNull();
+    }
+    expect((await admin.rpc("set_client_document_association", { p_document_id: documentId, p_target_type: "service", p_target_id: crossClientServiceId, p_attached: true })).error).not.toBeNull();
+    expect((await admin.rpc("set_client_document_association", { p_document_id: documentId, p_target_type: "service", p_target_id: secondOwnerServiceId, p_attached: true })).error).not.toBeNull();
+
+    const persisted = await admin.from("client_document_associations").select("service_item_id,expense_id,payment_id,removed_at").eq("document_id", documentId).is("removed_at", null);
+    expect(persisted.error).toBeNull();
+    expect(persisted.data).toEqual(expect.arrayContaining([{ service_item_id: serviceId, expense_id: null, payment_id: null, removed_at: null }, { service_item_id: null, expense_id: expenseId, payment_id: null, removed_at: null }, { service_item_id: null, expense_id: null, payment_id: paymentId, removed_at: null }]));
+
+    expect((await admin.rpc("archive_client_document", { p_document_id: documentId, p_archive: true })).error).toBeNull();
+    expect((await admin.from("client_document_associations").select("id").eq("document_id", documentId).is("removed_at", null)).data).toHaveLength(3);
+    expect((await admin.rpc("archive_client_document", { p_document_id: documentId, p_archive: false })).error).toBeNull();
+
+    for (const [targetType, targetId] of [["service", serviceId], ["expense", expenseId], ["payment", paymentId]] as const) {
+      expect((await admin.rpc("set_client_document_association", { p_document_id: documentId, p_target_type: targetType, p_target_id: targetId, p_attached: false })).error).toBeNull();
+    }
+    const afterDetach = await admin.from("client_document_associations").select("removed_at").eq("document_id", documentId).is("removed_at", null);
+    expect(afterDetach.error).toBeNull(); expect(afterDetach.data).toEqual([]);
+    const history = await admin.from("client_document_associations").select("removed_at").eq("document_id", documentId);
+    expect(history.error).toBeNull(); expect(history.data?.length).toBeGreaterThanOrEqual(3); expect(history.data?.every(row => row.removed_at !== null)).toBe(true);
+    const audit = await admin.from("audit_events").select("action,metadata").eq("target_type", "client_document").eq("target_id", documentId);
+    expect(audit.error).toBeNull(); expect(audit.data?.filter(row => row.action === "client_document_associated").length).toBeGreaterThanOrEqual(3); expect(audit.data?.filter(row => row.action === "client_document_association_removed").length).toBeGreaterThanOrEqual(3);
+  }, 60_000);
+
+  it("accepts one maximum-size synthetic PDF once and verifies server hash, expiry, and replacement denial", async () => {
+    const bytes = Buffer.alloc(25 * 1024 * 1024, 0x20);
+    bytes.set(Buffer.from("%PDF-1.7\n"), 0);
+    bytes.set(Buffer.from("\n%%EOF\n"), bytes.length - 8);
+    const expectedSha256 = createHash("sha256").update(bytes).digest("hex");
+    const requestId = "62d502e6-302a-46a8-9f92-4bb6ab22e256";
+    const reservation = await admin.rpc("reserve_client_document", { p_request_id: requestId, p_client_id: config.clientId, p_category: "other", p_original_filename: "SYNTHETIC_PHASE062_MAX_25MIB.pdf", p_content_type: "application/pdf", p_byte_size: bytes.byteLength, p_title: "SYNTHETIC_PHASE062_MAX_25MIB.pdf" });
+    expect(reservation.error).toBeNull();
+    const row = reservation.data?.[0];
+    expect(row).toBeDefined();
+    if (row?.document_status !== "available") {
+      const uploaded = await admin.storage.from(PRIVATE_DOCUMENT_BUCKET).upload(row!.storage_path, new Blob([bytes], { type: "application/pdf" }), { contentType: "application/pdf", upsert: false });
+      // On a rerun after interrupted finalization, the one existing object is reused.
+      if (uploaded.error) expect(uploaded.error.message.toLowerCase()).toMatch(/already|exist/);
+      const started = performance.now();
+      const validation = await admin.functions.invoke("validate-client-document", { body: { documentId: row!.document_id } });
+      const durationMs = Math.round(performance.now() - started);
+      expect(validation.error).toBeNull();
+      expect(durationMs).toBeLessThan(60_000);
+    }
+    const document = await admin.from("client_documents").select("id,status,byte_size,sha256,storage_path").eq("id", row!.document_id).single();
+    expect(document.error).toBeNull(); expect(document.data?.status).toBe("available"); expect(document.data?.byte_size).toBe(bytes.byteLength); expect(document.data?.sha256).toBe(expectedSha256);
+    const downloaded = await admin.storage.from(PRIVATE_DOCUMENT_BUCKET).download(row!.storage_path);
+    expect(downloaded.error).toBeNull(); expect(createHash("sha256").update(Buffer.from(await downloaded.data!.arrayBuffer())).digest("hex")).toBe(expectedSha256);
+    const replacement = await admin.storage.from(PRIVATE_DOCUMENT_BUCKET).upload(row!.storage_path, new Blob(["replacement"], { type: "application/pdf" }), { contentType: "application/pdf", upsert: true });
+    expect(replacement.error).not.toBeNull();
+    const anonymous = makeClient();
+    for (const caller of [secondAdmin, nonAdmin, anonymous]) {
+      expect((await caller.storage.from(PRIVATE_DOCUMENT_BUCKET).upload(row!.storage_path, new Blob(["replacement"], { type: "application/pdf" }), { contentType: "application/pdf", upsert: true })).error).not.toBeNull();
+    }
+    await admin.auth.signOut();
+    const aal1 = await admin.auth.signInWithPassword({ email: config.adminEmail!, password: config.adminPassword! });
+    if (aal1.error) throw aal1.error;
+    expect((await admin.auth.mfa.getAuthenticatorAssuranceLevel()).data.currentLevel).toBe("aal1");
+    expect((await admin.storage.from(PRIVATE_DOCUMENT_BUCKET).upload(row!.storage_path, new Blob(["replacement"], { type: "application/pdf" }), { contentType: "application/pdf", upsert: true })).error).not.toBeNull();
+    await authenticateAal2(admin, config.adminTotp!, config.adminFactor!);
+    const afterReplacement = await admin.storage.from(PRIVATE_DOCUMENT_BUCKET).download(row!.storage_path);
+    expect(afterReplacement.error).toBeNull(); expect(createHash("sha256").update(Buffer.from(await afterReplacement.data!.arrayBuffer())).digest("hex")).toBe(expectedSha256);
+    const archivedSigned = await admin.storage.from(PRIVATE_DOCUMENT_BUCKET).createSignedUrl(row!.storage_path, 60, { download: true });
+    expect(archivedSigned.error).toBeNull();
+    expect((await admin.rpc("archive_client_document", { p_document_id: row!.document_id, p_archive: true })).error).toBeNull();
+    expect((await fetch(archivedSigned.data!.signedUrl)).ok).toBe(true);
+    expect((await admin.rpc("archive_client_document", { p_document_id: row!.document_id, p_archive: false })).error).toBeNull();
+    const restored = await admin.storage.from(PRIVATE_DOCUMENT_BUCKET).download(row!.storage_path);
+    expect(restored.error).toBeNull(); expect(createHash("sha256").update(Buffer.from(await restored.data!.arrayBuffer())).digest("hex")).toBe(expectedSha256);
+  }, 120_000);
 
   afterAll(async () => { await Promise.all([admin?.auth.signOut(), secondAdmin?.auth.signOut(), nonAdmin?.auth.signOut()]); });
 });

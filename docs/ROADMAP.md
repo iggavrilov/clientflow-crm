@@ -16,7 +16,7 @@ Owner-only CRM with clients/contacts, lead history, orders/stages, institution d
 | P0 | Client-centric case workspace | Phase 04 development acceptance passed; owner-specific MFA/recovery and production review remain open |
 | P0 | Client service items, stage workflows, institution/service directories | Phase 04.1 migration and synthetic API/browser acceptance passed; pgTAP remains blocked |
 | P0 | Exact ledger calculations | Phase 05.1 development acceptance passed with the partial scenarios listed in `TEST_STRATEGY.md` |
-| P0 | Private file lifecycle | Phase 06 local UI/schema/API/browser work prepared; remote migration, API and browser acceptance pending |
+| P0 | Private file lifecycle | Phase 06.2 development acceptance passed for covered workflows; concurrency/physical usage and production gates remain open (see `TEST_STRATEGY.md`) |
 | P1 | Dashboard/reporting and localization | responsive, locale, accessibility evidence |
 | P1 | Client-centric dashboard and primary navigation | implemented locally; verify live queries after migration approval |
 | P1 | Files and family tree | Files in Phase 06; family relationship model remains future scope |
@@ -35,7 +35,7 @@ Owner-only CRM with clients/contacts, lead history, orders/stages, institution d
 6. Phase 03 clients and incoming requests (development migration, synthetic API, authenticated browser, accessibility, and requested viewport checks passed).
 7. Phase 04 client-centric case management (development migration, synthetic security/API, and authenticated browser acceptance passed; pgTAP remains blocked).
 8. Phase 05 client-centric financial management (approved migrations applied and development acceptance passed with documented partial coverage).
-9. Phase 06 private client documents (local implementation and migration prepared; live database/storage and acceptance checkpoint pending).
+9. Phase 06 private client documents (development schema, validator deployment and synthetic acceptance completed for covered workflows; Phase 07 remains gated by outstanding acceptance gaps and owner approval).
 10. Future approved work: family relationships, tasks, reporting, export/recovery, and production readiness review.
 11. Website intake remains a separate integration decision; current public website and Formspree configuration are unchanged.
 
@@ -43,7 +43,7 @@ Future scope includes configurable workflows/currencies, advanced reporting, opt
 
 ### Phase 06 scope (2026-12-20)
 
-Following the approved roadmap's next unimplemented P0, Phase 06 implements private client document lifecycle in the existing Files tab. Phase 06.2 adds server-side signature/size/MIME/hash validation, idempotent retries, stale incomplete upload cleanup, and service-only finalization locally. The corrected migration remains unapplied and its Edge Function undeployed. The owner has verified migration history and dry-run locally; this agent could not access the CLI session. Remote schema/policy inventory and runtime/resource tests remain outstanding. Migration application is **NO-GO** until preflight review and Edge Function behavior are complete. Preview/printing, client photos, and service-level file association are not yet implemented. Malware detection, production retention/legal decisions, independent backups, and recovery drills remain gates before real documents.
+Following the approved roadmap's next unimplemented P0, Phase 06 implements the private client document lifecycle in the existing Files workspace. Migration 006 is owner-confirmed applied and the validator is deployed on the development project with JWT verification enabled. Phase 06.2 synthetic API and authenticated browser coverage passed for files, associations, retry, archive, and photos. Remaining Phase 07 gates include upload-vs-cleanup concurrency, physical provider usage/reconciliation, row-local service/finance attachment controls, and production safeguards. The development acceptance record and exact limitations are in TEST_STRATEGY.md.
 
 ## Phase 04 local implementation status (2026-12-20)
 
@@ -107,3 +107,11 @@ The corrected validator is deployed to the development project as active version
 ### Phase 06.1 acceptance checkpoint — 2026-12-21 (supplement)
 
 The API deletion assertion defect is corrected and the synthetic regression passes with integrity verification after each role's delete attempt. Document browser tests pass for the implemented local flows and requested viewport widths. Typecheck, lint, and unit tests pass. The authenticated security Playwright rerun passed (1 test); maximum-size Edge runtime, attachment mutation, signed URL expiry, upload-cleanup concurrency, and pgTAP remain open. Keep Phase 07 gated until these remaining acceptance items and the final security browser result are recorded.
+
+### Phase 06.2 final development acceptance (2026-12-21)
+
+- **GO — Phase 06 development acceptance for covered workflows.** Latest API (4 files / 7 tests), unit (6 files / 25 tests), authenticated document Playwright (2), security Playwright (1), finance Playwright (1), backend-disabled Playwright (1), typecheck, lint and build passed. Document suite covers formats, hashes, multi-upload progress, drag/drop, retry, associations/reload/detach, archive/restore, photos, accessibility and responsive viewports.
+- The 25 MiB synthetic PDF passed server validation and round-trip hash checks; invocation was under the 60-second assertion. One 25 MiB object remains under archive-only retention. Metadata sum: 26,239,930 bytes / 127 rows; exact provider-level usage is unknown. No physical Storage inventory or cleanup was performed.
+- **NO-GO — Phase 07 development readiness checkpoint.** Upload-versus-stale-cleanup concurrency, physical storage reconciliation and attachment controls inside the service/finance rows need follow-up before the next phase starts. Phase 07 was not started.
+- **NO-GO — production readiness.** Malware scanning/PDF handling, owner MFA/recovery, backups and restore drills, retention/cleanup operations, provider quota monitoring, incident/privacy response and pgTAP in a permitted environment remain outstanding. Docker is prohibited; no paid service was introduced.
+- No migration 005/006 reapplication, new migration, remote policy change, Edge Function deployment, account modification or object deletion occurred.
