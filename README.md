@@ -53,7 +53,7 @@ Authenticated API and Playwright suites require the approved synthetic developme
 
 See [architecture](docs/ARCHITECTURE.md), [requirements](docs/REQUIREMENTS.md), [security](SECURITY.md), [database design](docs/DATABASE_DESIGN.md), and [backup/recovery](docs/BACKUP_RECOVERY.md). The existing development Supabase project is `archiveflow-dev`; migrations, Storage, auth accounts, and deployed function identifiers are preserved for compatibility.
 
-See the internal [contribution guide](CONTRIBUTING.md), [security policy](SECURITY.md), [backup and recovery plan](docs/BACKUP_RECOVERY.md), and [private GitHub backup workflow](docs/GITHUB_PUBLICATION.md).
+See the internal [contribution guide](CONTRIBUTING.md), [security policy](SECURITY.md), [CI configuration](docs/CI.md), [backup and recovery plan](docs/BACKUP_RECOVERY.md), and [private GitHub backup workflow](docs/GITHUB_PUBLICATION.md).
 
 ## Release and publication
 

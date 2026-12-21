@@ -31,6 +31,10 @@ Wait for a specific run with `gh run watch <run-id> --repo iggavrilov/clientflow
 5. Keep periodic Git bundles encrypted outside the repository. The verified pre-rewrite backup uses Windows DPAPI `CurrentUser`; retain it under the same Windows user profile and verify a decrypt/hash round trip before relying on it. GitHub is a source-code backup, not a database or Storage backup.
 6. Do not include Supabase database backups, Storage objects, credentials, service keys, Auth tokens, MFA seeds, or real client information in GitHub backups.
 
+## GitHub Actions CI
+
+CI uses official `actions/checkout@v7` and `actions/setup-node@v7`, Node.js 22 for the app, read-only `contents` permissions, no persisted checkout credentials, lockfile-based npm caching, and no Supabase secrets. The workflow runs `npm ci`, lint, typecheck, deterministic Vitest, a backend-disabled build, and backend-disabled Chromium Playwright. Full details and local monitoring commands are in [`CI.md`](CI.md). GitHub Actions results after the first push could not be read from this execution environment; owner-side verification remains necessary.
+
 ## Secret scan and history remediation record
 
 - Gitleaks 8.30.0 full-history scan after the approved rewrite: **PASS, zero findings**. Current-tree scan: 11 ignored local/generated matches, zero tracked matches.

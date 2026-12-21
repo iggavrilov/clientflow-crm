@@ -1,11 +1,11 @@
 import { createClient, type Session } from "@supabase/supabase-js";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { demoAuthEnabled, supabasePublishableKey, supabaseUrl } from "./config";
+import { backendConfigured, demoAuthEnabled, supabasePublishableKey, supabaseUrl } from "./config";
 
 type MfaStart = { factorId: string; challengeId: string; qrCode?: string };
 type AuthState = { session: Session | null; loading: boolean; configured: boolean; authorized: boolean; signIn: (email: string, password: string) => Promise<string | null>; resetPassword: (email: string) => Promise<string | null>; startMfa: () => Promise<MfaStart | null>; verifyMfa: (factorId: string, challengeId: string, code: string) => Promise<string | null>; signOut: () => Promise<void> };
 const AuthContext = createContext<AuthState | null>(null);
-export const supabaseClient = supabaseUrl && supabasePublishableKey ? createClient(supabaseUrl, supabasePublishableKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
+export const supabaseClient = backendConfigured ? createClient(supabaseUrl, supabasePublishableKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
 const client = supabaseClient;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
