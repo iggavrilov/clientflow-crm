@@ -5,8 +5,8 @@
 - Keep ClientFlow CRM as the private product under the current name. The owner confirms `iggavrilov/clientflow-crm` is private; the source backup workflow is documented in [`GITHUB_PUBLICATION.md`](GITHUB_PUBLICATION.md).
 - Do not pursue open-source/public publication, public releases, or public naming/trademark research. MIT draft and dependency-license work is suspended. Preserve those prior records as historical preparation only.
 - Keep GitHub Actions within free-tier limits, with no credentials or network access to the private Supabase project.
-- Phase 06 is development-accepted for covered workflows. Outstanding acceptance is itemized in [`PHASE06_REMAINING_ACCEPTANCE.md`](PHASE06_REMAINING_ACCEPTANCE.md).
-- Phase 07 is planning-only. No Phase 07 implementation, migration, deployment, or Supabase mutation begins without the owner's explicit approval.
+- Phase 06 workflows passed the Phase 06.3 local and synthetic acceptance suite. Final Phase 06.3 development acceptance remains **NO-GO** until upload-versus-stale-cleanup concurrency is safely verified; exact evidence and remaining limits are in [`PHASE06_REMAINING_ACCEPTANCE.md`](PHASE06_REMAINING_ACCEPTANCE.md).
+- Phase 07 remains planning-only and **not ready** while that Phase 06 security check is unresolved. No Phase 07 implementation, migration, deployment, or Supabase mutation begins without the owner's explicit approval.
 
 ## ClientFlow MVP scope
 
@@ -24,7 +24,7 @@ Client-centric CRM for service businesses with clients/contacts, incoming reques
 | P0 | Client-centric case workspace | Phase 04 development acceptance passed; owner-specific MFA/recovery and production review remain open |
 | P0 | Client service items, stage workflows, institution/service directories | Phase 04.1 migration and synthetic API/browser acceptance passed; pgTAP remains blocked |
 | P0 | Exact ledger calculations | Phase 05.1 development acceptance passed with the partial scenarios listed in `TEST_STRATEGY.md` |
-| P0 | Private file lifecycle | Phase 06.2 development acceptance passed for covered workflows; concurrency/physical usage and production gates remain open (see `TEST_STRATEGY.md`) |
+| P0 | Private file lifecycle | Phase 06 workflows passed; final Phase 06.3 is NO-GO pending safe upload-versus-stale-cleanup concurrency verification; provider usage and production gates remain open (see `PHASE06_REMAINING_ACCEPTANCE.md`) |
 | P1 | Dashboard/reporting and localization | responsive, locale, accessibility evidence |
 | P1 | Client-centric dashboard and primary navigation | implemented locally; verify live queries after migration approval |
 | P1 | Files and family tree | Files in Phase 06; family relationship model remains future scope |
@@ -51,13 +51,13 @@ Future scope includes configurable workflows/currencies, advanced reporting, opt
 
 ### Phase 06 scope (2026-12-20)
 
-Following the approved roadmap's next unimplemented P0, Phase 06 implements the private client document lifecycle in the existing Files workspace. Migration 006 is owner-confirmed applied and the validator is deployed on the development project with JWT verification enabled. Phase 06.2 synthetic API and authenticated browser coverage passed for files, associations, retry, archive, and photos. Remaining Phase 07 gates include upload-vs-cleanup concurrency, physical provider usage/reconciliation, row-local service/finance attachment controls, and production safeguards. The development acceptance record and exact limitations are in TEST_STRATEGY.md.
+Following the approved roadmap's next unimplemented P0, Phase 06 implements the private client document lifecycle in the existing Files workspace. Migration 006 is owner-confirmed applied and the validator is deployed on the development project with JWT verification enabled. The Phase 06.3 synthetic API/browser suites passed (4 API files/9 tests; 3 document browser tests; security, finance and backend-disabled browser tests each passed). Service/expense/payment row controls are tested directly. Final Phase 06.3 acceptance remains NO-GO for the upload-versus-stale-cleanup race; provider-wide usage is unavailable, and production gates remain open. See `PHASE06_REMAINING_ACCEPTANCE.md` and `TEST_STRATEGY.md`.
 
 ## Proposed Phase 07 plan — not started
 
 This is a planning outline based on existing roadmap candidates only. The owner must approve a concrete Phase 07 scope before implementation.
 
-1. Close or explicitly accept the remaining Phase 06 development checks in `PHASE06_REMAINING_ACCEPTANCE.md`; do not perform unapproved cleanup or remote changes.
+1. Resolve the Phase 06 upload-versus-stale-cleanup concurrency blocker in `PHASE06_REMAINING_ACCEPTANCE.md`, or obtain an explicit owner decision based on a reviewed safe test plan. Do not backdate timestamps or perform unapproved cleanup.
 2. Select one next product capability from the existing backlog. Family relationships are a candidate because the client workspace has a planned Family Tree area; tasks/reports and encrypted export/recovery remain later candidates. Confirm user stories, privacy boundaries, and success criteria first.
 3. Produce a Phase 07 architecture/security design: client relationship model, ownership constraints, RLS/AAL2, audit behavior, archival semantics, migration/backfill safety, accessibility, and synthetic test fixtures.
 4. Implement locally against the existing architecture. Add unit, API/RPC, RLS, browser, keyboard/accessibility, and responsive tests. Do not change deployed Supabase resources.

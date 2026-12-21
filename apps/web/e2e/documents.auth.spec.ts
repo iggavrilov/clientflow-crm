@@ -49,10 +49,11 @@ test("synthetic administrator can upload, preview, print, download and archive a
   test.setTimeout(240_000);
   const baseErrors: string[] = [];
   let failNextStorageUpload = false;
+  let abortedStorageUploads = 0;
   let delayStorageUploads = false;
   await page.route("**/storage/v1/object/archiveflow-private-documents/**", async route => {
     if (route.request().method() === "POST") {
-      if (failNextStorageUpload) { failNextStorageUpload = false; await route.abort(); return; }
+      if (failNextStorageUpload) { failNextStorageUpload = false; abortedStorageUploads += 1; await route.abort(); return; }
       if (delayStorageUploads) await new Promise(resolve => setTimeout(resolve, 250));
     }
     await route.continue();
@@ -108,7 +109,7 @@ test("synthetic administrator can upload, preview, print, download and archive a
   const viewer = page.locator("dialog.document-viewer");
   await expect(viewer).toBeVisible();
   await expect(viewer.locator("#document-viewer-title")).toHaveText(filename);
-  await expect(viewer.locator(`iframe[title='Просмотр ${filename}']`)).toBeVisible();
+  await expect(viewer.locator(`iframe[title='Просмотр ${filename}']`)).toBeVisible({ timeout: 30_000 });
   await page.screenshot({ path: testInfo.outputPath("phase06-document-preview.png"), fullPage: true });
   await page.evaluate(() => {
     const target = window as Window & { __phase06PrintUrl?: string };
@@ -211,8 +212,9 @@ test("synthetic administrator can upload, preview, print, download and archive a
   failNextStorageUpload = true;
   await page.locator(".document-file-label input").setInputFiles({ name: retryName, mimeType: "application/pdf", buffer: retryBytes });
   const retryRow = page.locator(".document-list li").filter({ hasText: retryName });
-  await expect(page.getByRole("alert")).toContainText("Загрузка могла прерваться");
+  await expect.poll(() => abortedStorageUploads, { timeout: 10_000 }).toBe(1);
   await expect(retryRow.getByRole("button", { name: "Повторить" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("alert")).toContainText("Загрузка могла прерваться");
   await retryRow.getByRole("button", { name: "Повторить" }).click();
   await page.locator(".document-file-label input").setInputFiles({ name: retryName, mimeType: "application/pdf", buffer: retryBytes });
   await expect(retryRow.getByRole("button", { name: "Просмотр" })).toBeEnabled({ timeout: 30_000 });
@@ -247,6 +249,109 @@ test("synthetic administrator can upload, preview, print, download and archive a
   expect(baseErrors.filter(item => item.startsWith("5"))).toEqual([]);
 });
 
+test("synthetic administrator can attach and detach documents from service, expense and payment rows", async ({ page }) => {
+  test.setTimeout(240_000);
+  const clientId = env.SUPABASE_TEST_FINANCE_CLIENT_ID!;
+  const filename = "SYNTHETIC_PHASE063_ROW_PANEL.pdf";
+  await page.goto("/"); await page.evaluate(() => localStorage.clear());
+  await page.getByLabel("Электронная почта").fill(env.SUPABASE_TEST_ADMIN_EMAIL!);
+  await page.getByLabel("Пароль").fill(env.SUPABASE_TEST_ADMIN_PASSWORD!);
+  await page.getByRole("button", { name: "Войти" }).click();
+  await expect(page.getByRole("heading", { name: "Подтвердите доступ" })).toBeVisible();
+  await page.getByRole("button", { name: "Настроить или подтвердить MFA" }).click();
+  await page.getByLabel("Код из приложения-аутентификатора").fill(currentTotp(env.SUPABASE_TEST_ADMIN_TOTP_SECRET!));
+  await page.getByRole("button", { name: "Подтвердить код" }).click();
+  await expect(page.getByRole("navigation", { name: "Главная навигация" })).toBeVisible();
+
+  async function openRowPanel(path: string, marker: string) {
+    await page.goto(`/clients/${clientId}/${path}`);
+    const row = page.locator("tr").filter({ hasText: marker }).first();
+    await expect(row, `synthetic ${path} row ${marker} should exist`).toBeVisible({ timeout: 30_000 });
+    const panel = row.locator("details.associated-documents");
+    await panel.locator("summary").click();
+    await expect(panel.getByLabel("Прикрепить существующий файл")).toBeVisible();
+    return panel;
+  }
+
+  async function attachExisting(panel: ReturnType<typeof page.locator>) {
+    const select = panel.getByLabel("Прикрепить существующий файл");
+    const option = select.locator("option").filter({ hasText: filename }).first();
+    await expect(option, `available synthetic document ${filename} should be listed`).toBeAttached();
+    await select.selectOption((await option.getAttribute("value"))!);
+    await panel.getByRole("button", { name: "Прикрепить выбранный" }).click();
+    await expect(panel.locator(".associated-document-list li").filter({ hasText: filename })).toBeVisible();
+  }
+
+  async function detachMatching(panel: ReturnType<typeof page.locator>) {
+    const linked = panel.locator(".associated-document-list li").filter({ hasText: filename });
+    while (await linked.count() > 0) {
+      const countBefore = await linked.count();
+      await linked.first().getByRole("button", { name: "Убрать связь" }).click();
+      await expect(linked).toHaveCount(countBefore - 1);
+    }
+  }
+
+  async function assertRowResponsive(panel: ReturnType<typeof page.locator>) {
+    for (const width of [360, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      expect((await new AxeBuilder({ page }).analyze()).violations, `row attachment panel accessibility at ${width}px`).toEqual([]);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(panel).toBeVisible();
+  }
+
+  // The first run creates one small synthetic file directly through the service row.
+  // Later runs reuse that retained, available fixture rather than uploading duplicates.
+  let servicePanel = await openRowPanel("services", "SYNTHETIC_PHASE062_DOCUMENT_ASSOC_SERVICE");
+  const availableOption = servicePanel.getByLabel("Прикрепить существующий файл").locator("option").filter({ hasText: filename }).first();
+  const linkedFixture = servicePanel.locator(".associated-document-list li").filter({ hasText: filename });
+  await expect.poll(async () => (await linkedFixture.count()) + (await servicePanel.getByLabel("Прикрепить существующий файл").locator("option").filter({ hasText: filename }).count()), { timeout: 20_000 }).toBeGreaterThan(0);
+  if (await linkedFixture.count() === 0) {
+    if (await availableOption.count() > 0) await attachExisting(servicePanel);
+    else {
+      await servicePanel.locator('input[type="file"]').setInputFiles({ name: filename, mimeType: "application/pdf", buffer: syntheticPdfBytes() });
+      await expect(servicePanel.locator(".associated-document-list li").filter({ hasText: filename }).first()).toBeVisible({ timeout: 30_000 });
+    }
+  }
+  await assertRowResponsive(servicePanel);
+  await page.reload();
+  servicePanel = await openRowPanel("services", "SYNTHETIC_PHASE062_DOCUMENT_ASSOC_SERVICE");
+  await expect(servicePanel.locator(".associated-document-list li").filter({ hasText: filename }).first()).toBeVisible();
+  await detachMatching(servicePanel);
+  await page.reload();
+  servicePanel = await openRowPanel("services", "SYNTHETIC_PHASE062_DOCUMENT_ASSOC_SERVICE");
+  await expect(servicePanel.locator(".associated-document-list li").filter({ hasText: filename })).toHaveCount(0);
+  await attachExisting(servicePanel);
+  await page.reload();
+  servicePanel = await openRowPanel("services", "SYNTHETIC_PHASE062_DOCUMENT_ASSOC_SERVICE");
+  await expect(servicePanel.locator(".associated-document-list li").filter({ hasText: filename })).toHaveCount(1);
+  await detachMatching(servicePanel);
+
+  const financeTargets = [
+    { marker: "SYNTHETIC_PHASE062_DOCUMENT_ASSOC_EXPENSE", name: "expense" },
+    { marker: "SYNTHETIC_PHASE062_DOCUMENT_ASSOC_PAYMENT", name: "payment" },
+  ];
+  for (const target of financeTargets) {
+    let panel = await openRowPanel("finance", target.marker);
+    await detachMatching(panel);
+    await attachExisting(panel);
+    await assertRowResponsive(panel);
+    await page.reload();
+    panel = await openRowPanel("finance", target.marker);
+    const linked = panel.locator(".associated-document-list li").filter({ hasText: filename });
+    await expect(linked, `${target.name} association should persist after reload`).toHaveCount(1);
+    await detachMatching(panel);
+    await expect(panel.locator(".associated-document-list li").filter({ hasText: filename })).toHaveCount(0);
+    await page.reload();
+    panel = await openRowPanel("finance", target.marker);
+    await expect(panel.locator(".associated-document-list li").filter({ hasText: filename })).toHaveCount(0);
+  }
+  await page.goto(`/clients/${clientId}/files`);
+  await expect(page.locator(".document-list li").filter({ hasText: filename }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Выйти" }).click();
+});
+
 test("read-only document workspace and attachment surfaces are accessible and responsive", async ({ page }, testInfo) => {
   test.setTimeout(120_000);
   const clientId = env.SUPABASE_TEST_FINANCE_CLIENT_ID!;
@@ -267,13 +372,26 @@ test("read-only document workspace and attachment surfaces are accessible and re
   ];
   for (const route of routes) {
     await page.goto(route.path);
-    await expect(page.getByRole("heading", { name: route.heading })).toBeVisible();
+    await expect(page.getByRole("heading", { name: route.heading })).toBeVisible({ timeout: 30_000 });
     for (const width of [360, 390, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-      if (width === 1440) await page.screenshot({ path: testInfo.outputPath(route.screenshot), fullPage: true });
+      if (width === 1440) await page.screenshot({ path: testInfo.outputPath(route.screenshot), fullPage: false });
     }
+    if (route.path.endsWith("/files")) {
+      const firstPreview = page.getByRole("button", { name: "Просмотр" }).first();
+      await expect(firstPreview, "synthetic available documents should support preview").toBeEnabled({ timeout: 30_000 });
+      await firstPreview.click();
+      const preview = page.locator("dialog.document-viewer");
+      await expect(preview).toBeVisible();
+      await expect(preview.locator("iframe, .document-image-stage img").first()).toBeVisible({ timeout: 30_000 });
+      await page.screenshot({ path: testInfo.outputPath("phase06-document-preview-sanitized.png"), fullPage: false });
+      await preview.getByRole("button", { name: "Закрыть" }).click();
+    }
+    const firstNavigationLink = page.getByRole("navigation", { name: "Главная навигация" }).getByRole("link").first();
+    await firstNavigationLink.focus();
+    await expect(firstNavigationLink).toBeFocused();
     await page.keyboard.press("Tab");
     expect(await page.evaluate(() => Boolean(document.activeElement && document.activeElement !== document.body && document.activeElement.getClientRects().length))).toBe(true);
   }

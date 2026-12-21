@@ -228,3 +228,9 @@ The current product identity is ClientFlow CRM / ClientFlow, positioned for serv
 - The owner accepted CI commit `a461f35` after confirming private repository `iggavrilov/clientflow-crm` and successful run `50826365749` (1 minute 16 seconds). All workflow steps passed, including Vitest, production build, Chromium installation, and Playwright E2E.
 - The owner-verified run matches local and remote `main` at `a461f35`. CI uses no Supabase secrets or development database access. Do not repeat GitHub setup, authentication, history remediation, or CI troubleshooting.
 - This records GitHub/CI acceptance only. Phase 06 remaining stabilization items and production blockers remain as listed in the Phase 06 acceptance and production checklist.
+
+### 2026-12-21 — Phase 06.3 stabilization status
+
+- Phase 06 API/browser regression passed using synthetic accounts; direct service, expense and payment row attachment workflows now have authenticated browser coverage and persist across reloads. The document suite is repeatable with its own Vite test server; no duplicate server was added to Playwright config.
+- Latest RLS-visible inventory found no available-object omissions or metadata mismatches. Full physical/provider usage could not be refreshed because CLI auth is not available in this process; no credentials or new login were requested.
+- Keep Phase 06.3 final acceptance and Phase 07 readiness NO-GO until upload-versus-stale-cleanup concurrency is safely verified. Do not backdate timestamps or delete objects to manufacture the stale state. Production blockers remain separate.

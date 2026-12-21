@@ -56,6 +56,47 @@ async function authenticateAal2(client: SupabaseClient, secret: string, factorId
   expect((await client.auth.mfa.getAuthenticatorAssuranceLevel()).data.currentLevel).toBe("aal2");
 }
 
+type InventoryDocument = { id: string; owner_id: string; client_id: string; storage_path: string; status: string; byte_size: number; content_type: string };
+type InventoryObject = { path: string; size: number | null; contentType: string | null };
+
+async function readDocumentMetadata(client: SupabaseClient): Promise<InventoryDocument[]> {
+  const rows: InventoryDocument[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await client.from("client_documents")
+      .select("id,owner_id,client_id,storage_path,status,byte_size,content_type")
+      .order("created_at", { ascending: true }).range(from, from + 999);
+    if (error) throw new Error("Synthetic-owner document metadata inventory failed.");
+    rows.push(...(data as InventoryDocument[]));
+    if (data.length < 1000) return rows;
+  }
+}
+
+async function readVisibleStorageObjects(client: SupabaseClient): Promise<InventoryObject[]> {
+  const pendingFolders = [""];
+  const objects: InventoryObject[] = [];
+  for (let folderIndex = 0; folderIndex < pendingFolders.length; folderIndex += 1) {
+    const folder = pendingFolders[folderIndex]!;
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await client.storage.from(PRIVATE_DOCUMENT_BUCKET).list(folder, { limit: 1000, offset });
+      if (error) throw new Error("Synthetic-owner private Storage inventory is unavailable.");
+      for (const entry of data) {
+        const path = folder ? `${folder}/${entry.name}` : entry.name;
+        if (entry.id === null) {
+          pendingFolders.push(path);
+          continue;
+        }
+        const sizeValue = entry.metadata?.size;
+        const size = typeof sizeValue === "number" ? sizeValue : typeof sizeValue === "string" && /^\d+$/.test(sizeValue) ? Number(sizeValue) : null;
+        const metadata = entry.metadata as Record<string, unknown> | null;
+        const contentTypeValue = metadata?.mimetype ?? metadata?.contentType;
+        objects.push({ path, size, contentType: typeof contentTypeValue === "string" ? contentTypeValue : null });
+      }
+      if (data.length < 1000) break;
+    }
+  }
+  return objects;
+}
+
 describe("Phase 06 private document storage and authorization", () => {
   let admin: SupabaseClient; let secondAdmin: SupabaseClient; let nonAdmin: SupabaseClient; let documentId = ""; let objectPath = "";
   beforeAll(async () => {
@@ -216,6 +257,19 @@ describe("Phase 06 private document storage and authorization", () => {
     expect((await nonAdmin.storage.from(PRIVATE_DOCUMENT_BUCKET).download(quarantined.storage_path)).error).not.toBeNull();
   });
 
+  it("rejects a request above 25 MiB through the authenticated database API", async () => {
+    const requestId = crypto.randomUUID();
+    const oversized = await admin.rpc("reserve_client_document", {
+      p_request_id: requestId, p_client_id: config.clientId, p_category: "other",
+      p_original_filename: "SYNTHETIC_PHASE063_OVERSIZE.pdf", p_content_type: "application/pdf",
+      p_byte_size: 25 * 1024 * 1024 + 1, p_title: "Synthetic oversized rejection",
+    });
+    expect(oversized.error).not.toBeNull();
+    const persisted = await admin.from("client_documents").select("id").eq("request_id", requestId);
+    expect(persisted.error).toBeNull();
+    expect(persisted.data).toEqual([]);
+  });
+
   it("attaches and detaches service, expense, and payment records without crossing clients or owners", async () => {
     const existingService = await admin.from("client_service_items").select("id").eq("client_id", config.clientId).eq("title", "SYNTHETIC_PHASE062_DOCUMENT_ASSOC_SERVICE").limit(1).maybeSingle();
     expect(existingService.error).toBeNull();
@@ -307,20 +361,28 @@ describe("Phase 06 private document storage and authorization", () => {
     expect(reservation.error).toBeNull();
     const row = reservation.data?.[0];
     expect(row).toBeDefined();
+    let validationMs: number | null = null;
     if (row?.document_status !== "available") {
       const uploaded = await admin.storage.from(PRIVATE_DOCUMENT_BUCKET).upload(row!.storage_path, new Blob([bytes], { type: "application/pdf" }), { contentType: "application/pdf", upsert: false });
       // On a rerun after interrupted finalization, the one existing object is reused.
       if (uploaded.error) expect(uploaded.error.message.toLowerCase()).toMatch(/already|exist/);
       const started = performance.now();
       const validation = await admin.functions.invoke("validate-client-document", { body: { documentId: row!.document_id } });
-      const durationMs = Math.round(performance.now() - started);
+      validationMs = Math.round(performance.now() - started);
       expect(validation.error).toBeNull();
-      expect(durationMs).toBeLessThan(60_000);
+      expect(validationMs).toBeLessThan(60_000);
     }
     const document = await admin.from("client_documents").select("id,status,byte_size,sha256,storage_path").eq("id", row!.document_id).single();
     expect(document.error).toBeNull(); expect(document.data?.status).toBe("available"); expect(document.data?.byte_size).toBe(bytes.byteLength); expect(document.data?.sha256).toBe(expectedSha256);
+    const downloadStarted = performance.now();
     const downloaded = await admin.storage.from(PRIVATE_DOCUMENT_BUCKET).download(row!.storage_path);
-    expect(downloaded.error).toBeNull(); expect(createHash("sha256").update(Buffer.from(await downloaded.data!.arrayBuffer())).digest("hex")).toBe(expectedSha256);
+    const downloadMs = Math.round(performance.now() - downloadStarted);
+    expect(downloaded.error).toBeNull();
+    const hashStarted = performance.now();
+    const actualSha256 = createHash("sha256").update(Buffer.from(await downloaded.data!.arrayBuffer())).digest("hex");
+    const localHashMs = Math.round(performance.now() - hashStarted);
+    expect(actualSha256).toBe(expectedSha256);
+    process.stdout.write(`[synthetic 25 MiB benchmark] ${JSON.stringify({ bytes: bytes.byteLength, validationMs, downloadMs, localHashMs, sha256Verified: true, cpu: "unavailable", edgeMemory: "unavailable" })}\n`);
     const replacement = await admin.storage.from(PRIVATE_DOCUMENT_BUCKET).upload(row!.storage_path, new Blob(["replacement"], { type: "application/pdf" }), { contentType: "application/pdf", upsert: true });
     expect(replacement.error).not.toBeNull();
     const anonymous = makeClient();
@@ -343,6 +405,48 @@ describe("Phase 06 private document storage and authorization", () => {
     const restored = await admin.storage.from(PRIVATE_DOCUMENT_BUCKET).download(row!.storage_path);
     expect(restored.error).toBeNull(); expect(createHash("sha256").update(Buffer.from(await restored.data!.arrayBuffer())).digest("hex")).toBe(expectedSha256);
   }, 120_000);
+
+  it("reconciles synthetic-owner metadata against objects visible through private Storage RLS", async () => {
+    const ownerClients = [admin, secondAdmin] as const;
+    const totals = { owners: 0, metadataRows: 0, metadataBytes: 0, visibleObjects: 0, visibleObjectBytes: 0, status: {} as Record<string, number>, missingAvailableObjects: 0, unexpectedVisibleObjects: 0, sizeMismatches: 0, mimeMismatches: 0, quarantinedLegacyPathMismatches: 0, unexpectedPathMismatches: 0 };
+    for (const client of ownerClients) {
+      const { data: userData, error: userError } = await client.auth.getUser();
+      expect(userError).toBeNull();
+      const ownerId = userData.user?.id;
+      expect(ownerId).toBeTruthy();
+      const documents = await readDocumentMetadata(client);
+      const objects = await readVisibleStorageObjects(client);
+      const metadataByPath = new Map(documents.map(document => [document.storage_path, document]));
+      const objectsByPath = new Map(objects.map(object => [object.path, object]));
+      const available = documents.filter(document => document.status === "available");
+      totals.owners += 1;
+      totals.metadataRows += documents.length;
+      totals.metadataBytes += documents.reduce((sum, document) => sum + document.byte_size, 0);
+      totals.visibleObjects += objects.length;
+      totals.visibleObjectBytes += objects.reduce((sum, object) => sum + (object.size ?? 0), 0);
+      totals.missingAvailableObjects += available.filter(document => !objectsByPath.has(document.storage_path)).length;
+      totals.unexpectedVisibleObjects += objects.filter(object => metadataByPath.get(object.path)?.status !== "available").length;
+      totals.sizeMismatches += available.filter(document => {
+        const object = objectsByPath.get(document.storage_path);
+        return object && object.size !== document.byte_size;
+      }).length;
+      totals.mimeMismatches += available.filter(document => {
+        const object = objectsByPath.get(document.storage_path);
+        return object && object.contentType?.toLowerCase() !== document.content_type.toLowerCase();
+      }).length;
+      const pathMismatches = documents.filter(document => document.owner_id !== ownerId || document.storage_path !== `${document.owner_id}/${document.id}/content`);
+      totals.quarantinedLegacyPathMismatches += pathMismatches.filter(document => document.status === "failed").length;
+      totals.unexpectedPathMismatches += pathMismatches.filter(document => document.status !== "failed").length;
+      for (const document of documents) totals.status[document.status] = (totals.status[document.status] ?? 0) + 1;
+    }
+    process.stdout.write(`[read-only document reconciliation] ${JSON.stringify(totals)}; archived-and-incomplete-objects=not-visible-by-policy\n`);
+    expect(totals.owners).toBe(2);
+    expect(totals.missingAvailableObjects, "every available synthetic document should have a Storage object").toBe(0);
+    expect(totals.unexpectedVisibleObjects, "Storage must not expose orphaned or non-available objects to authenticated clients").toBe(0);
+    expect(totals.sizeMismatches).toBe(0);
+    expect(totals.mimeMismatches).toBe(0);
+    expect(totals.unexpectedPathMismatches).toBe(0);
+  }, 60_000);
 
   afterAll(async () => { await Promise.all([admin?.auth.signOut(), secondAdmin?.auth.signOut(), nonAdmin?.auth.signOut()]); });
 });
